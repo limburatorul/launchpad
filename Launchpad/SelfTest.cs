@@ -84,12 +84,13 @@ public static class SelfTest
             ["cursorselector"] = ["Cursor-Selector-1.4.1-with-cursors.zip", "CursorSelector.exe"],
             ["shelf"] = ["Shelf-Setup.exe", "Shelf-Trial-Setup.exe", "Shelf.Setup.4.5.5.exe"],
             ["nexus"] = ["Nexus-Setup-0.6.0.exe"],
+            ["displaylabs"] = ["DisplayLabs-v1.0.0-setup.exe"],
         };
         var want = new Dictionary<string, string>
         {
             ["filelabs"] = "FileLabs-1.0.53-setup.exe", ["sysoptimizer"] = "Sysoptimizer-1.21.2-setup.exe", ["lume"] = "Lume-0.5.2-x64.exe",
             ["steamradar"] = "SteamRadar-0.9.1-setup.exe", ["glaze"] = "Glaze-Setup-2.2.1.exe", ["uproot"] = "Uproot-1.0.5-setup.exe",
-            ["hotkeyscan"] = "HotkeyScan.exe", ["spanwyse"] = "Spanwyse.exe", ["autoclicker"] = "Auto.Clicker.exe", ["cursorselector"] = "CursorSelector.exe", ["shelf"] = "Shelf-Trial-Setup.exe", ["nexus"] = "Nexus-Setup-0.6.0.exe",
+            ["hotkeyscan"] = "HotkeyScan.exe", ["displaylabs"] = "DisplayLabs-v1.0.0-setup.exe", ["autoclicker"] = "Auto.Clicker.exe", ["cursorselector"] = "CursorSelector.exe", ["shelf"] = "Shelf-Trial-Setup.exe", ["nexus"] = "Nexus-Setup-0.6.0.exe",
         };
         foreach (var (id, names) in releases)
         {

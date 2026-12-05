@@ -6,6 +6,7 @@
 # show their month's picture, WhatsNew\m<MM>.jpg, which must exist for every month listed.
 
 ## 1.2 | 2026-10-26 | Counted, nothing more
+- **1.2.14:** **Display Labs** takes Spanwyse's place: when a full-screen game changes the resolution, it puts your windows back where they were, and Spanwyse comes with it. Free, and Launchpad keeps it up to date. A Spanwyse you already have keeps working and says where it moved.
 - **1.2.13:** when an install or an update fails, its card says why in full instead of cutting the sentence short, in plainer words, and goes back to normal at the next check.
 - **1.2.13:** without an internet connection, Launchpad says it couldn't reach the update servers and tries again a few minutes later. It used to say everything was up to date.
 - **1.2.13:** apps with an update come first. The banner no longer repeats an app's name when its release has no notes, and its button says **Update** when there's only one.

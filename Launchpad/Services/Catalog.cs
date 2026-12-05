@@ -70,7 +70,8 @@ public static class Catalog
         new("autoclicker", "Auto Clicker", "Clicks and keys on repeat", false, "Auto Clicker.exe", Kind.Portable, "limburatorul/auto-clicker", Is("Auto.Clicker.exe"), null),
         new("cursorselector", "Cursor Selector", "Change your mouse cursors in one click", false, "CursorSelector.exe", Kind.Portable, "limburatorul/cursor-selector", Is("CursorSelector.exe"), null),
         new("nexus", "Nexus", "One keyboard and mouse across your PCs", false, "nexus.exe", Kind.Nsis, "limburatorul/nexus", n => n.StartsWith("Nexus-Setup-", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase), "Nexus"),
-        new("spanwyse", "Spanwyse", "Wallpapers that line up across monitors", false, "Spanwyse.exe", Kind.Portable, "limburatorul/spanwyse", Is("Spanwyse.exe"), null),
+        // Spanwyse comes inside Display Labs since 1.3.0, so it has no card of its own here any more.
+        new("displaylabs", "Display Labs", "Windows back in place after a game", false, "DisplayLabs.exe", Kind.Inno, "limburatorul/display-labs", n => n.StartsWith("DisplayLabs-v", StringComparison.OrdinalIgnoreCase) && n.EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase), "{914D696E-F745-463C-BBEF-9C0E0BFEAEEB}_is1"),
     ];
 
     public static Product? Find(string id) => All.FirstOrDefault(a => a.Id == id);
