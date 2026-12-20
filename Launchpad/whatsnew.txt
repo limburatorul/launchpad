@@ -6,6 +6,7 @@
 # show their month's picture, WhatsNew\m<MM>.jpg, which must exist for every month listed.
 
 ## 1.2 | 2026-10-26 | Counted, nothing more
+- **1.2.16:** **Dock Labs** is on the list: a dock and menu bar for Windows 11 in place of the taskbar. Paid, with a 14-day trial you can start from its card, and Launchpad keeps it up to date.
 - **1.2.15:** four more apps in the list: **Net Labs**, a firewall that asks before apps connect, and **Event Labs**, which shows who tries to get in over Remote Desktop, both paid with a 14-day trial; **Mail Labs** and **Disk Labs**, free, and Launchpad keeps them up to date.
 - **1.2.14:** **Display Labs** takes Spanwyse's place: when a full-screen game changes the resolution, it puts your windows back where they were, and Spanwyse comes with it. Free, and Launchpad keeps it up to date. A Spanwyse you already have keeps working and says where it moved.
 - **1.2.13:** when an install or an update fails, its card says why in full instead of cutting the sentence short, in plainer words, and goes back to normal at the next check.

@@ -21,7 +21,7 @@ public sealed record Product(string Id, string Name, string Blurb, bool Paid, st
     {
         "reel" => "Reel-Trial-Setup.exe", "reminder" => "Reminder-Trial-Setup.exe", "stash" => "Stash-Trial-Setup.exe",
         "frostpane" => "Frostpane-Trial.exe", "planner" => "Planner-Trial.zip", "hikcheck" => "HikCheck-Trial.exe", "cronlabs" => "CronLabs-Trial-setup.exe",
-        "netlabs" => "NetLabs-Trial.exe", _ => null,
+        "netlabs" => "NetLabs-Trial.exe", "docklabs" => "DockLabs-Trial.exe", _ => null,
     };
 
     /// <summary>The paid apps' trial offer, as each app shows it (TRIAL_PRICE / Trial.Price): list price, price with the code, code.</summary>
@@ -35,6 +35,7 @@ public sealed record Product(string Id, string Name, string Blurb, bool Paid, st
         "reminder" => ("$24.99", "$19.99", "TRIALEND"),
         "netlabs" => ("$9.99", "$7.99", "TRIALEND"),
         "eventlabs" => ("$6.99", "$5.59", "TRIALEND"),
+        "docklabs" => ("$7.99", "$6.39", "TRIALEND"),
         _ => null,
     };
 
@@ -64,6 +65,7 @@ public static class Catalog
         new("hikcheck", "HikCheck", "Diagnoses and fixes Hikvision DVRs", true, "HikCheck.exe", Kind.Inno, null, None, "{BC45085C-651E-481D-A86B-BE02A96FE3E6}_is1"),
         // Event Labs publishes no separate trial: its one installer, from its page, is the trial, so Try free opens the page
         new("eventlabs", "Event Labs", "Who tries to get in over Remote Desktop", true, "EventLabs.exe", Kind.Inno, null, None, "{7E002315-3FD2-4848-9AD3-91A09D9D8FCF}_is1"),
+        new("docklabs", "Dock Labs", "A dock and menu bar for Windows 11", true, "DockLabs.exe", Kind.Inno, null, None, "{43A4F8D0-5412-47B2-8BF9-7C57F8A7F10F}_is1"),
         new("filelabs", "File Labs", "A file manager with tabs and previews", false, "FileLabs.exe", Kind.Inno, "limburatorul/file-labs", Ends("-setup.exe"), "{7E4C2B9A-3F1D-4C8E-9A6B-51D0C2E8F4A7}_is1"),
         new("backuplabs", "Backup Labs", "Backups on a schedule, to any drive", false, "BackupLabs.exe", Kind.Inno, "limburatorul/backup-labs", Ends("-setup.exe"), "{3B9E6A12-8C4D-4F7B-A1E5-6D2F0B8C9E34}_is1"),
         new("spacescan", "SpaceScan", "See what fills your drives", false, "SpaceScan.exe", Kind.Inno, "limburatorul/spacescan", Ends("-setup.exe"), "{5B7F3C21-9D4A-4E86-B0C7-2A9E6F1D8B53}_is1"),
