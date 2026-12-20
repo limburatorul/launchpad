@@ -90,7 +90,7 @@ public static class Installer
             foreach (var (job, _) in ready) progress(job.App.Id, "Installing…", null);
             foreach (var pair in await Elevate(ready, token)) outcomes[pair.Key] = pair.Value;
             // Inno installers start their app again themselves; electron-builder's /S doesn't, so what was running is started here, as the user.
-            foreach (var app in running.Where(a => !IsRunning(a)))
+            foreach (var app in running.Where(a => a.Web is null && !IsRunning(a)))
                 if (Detect.Find(app) is { } found) Open(found.Exe);
         }
         foreach (var (job, path) in ready) TryDelete(path);

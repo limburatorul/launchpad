@@ -239,7 +239,7 @@ public sealed class Hub
 
     public void Open(Entry e)
     {
-        if (e.Installed is { } i) Installer.Open(i.Exe);
+        if (e.Installed is { } i) Installer.Open(e.App.Web ?? i.Exe);
         else Installer.Open(e.App.Page());
     }
 

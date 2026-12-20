@@ -87,22 +87,24 @@ public static class SelfTest
             ["displaylabs"] = ["DisplayLabs-v1.0.0-setup.exe"],
             ["maillabs"] = ["latest.json", "MailLabs-v0.16.3-setup.exe"],
             ["disklabs"] = ["DiskLabs-1.0.0-setup.exe", "DiskLabs.exe"],
+            ["netlabs-home"] = ["netlabs-home-1.9.4-linux-x64.tar.gz", "netlabs-home-1.9.4-osx-arm64.tar.gz", "netlabs-home-1.9.4-windows-x64-setup.exe", "netlabs-home_1.9.4_amd64.deb"],
         };
         var want = new Dictionary<string, string>
         {
             ["filelabs"] = "FileLabs-1.0.53-setup.exe", ["sysoptimizer"] = "Sysoptimizer-1.21.2-setup.exe", ["lume"] = "Lume-0.5.2-x64.exe",
             ["steamradar"] = "SteamRadar-0.9.1-setup.exe", ["glaze"] = "Glaze-Setup-2.2.1.exe", ["uproot"] = "Uproot-1.0.5-setup.exe",
             ["hotkeyscan"] = "HotkeyScan.exe", ["displaylabs"] = "DisplayLabs-v1.0.0-setup.exe", ["autoclicker"] = "Auto.Clicker.exe", ["cursorselector"] = "CursorSelector.exe", ["shelf"] = "Shelf-Trial-Setup.exe", ["nexus"] = "Nexus-Setup-0.6.0.exe",
-            ["maillabs"] = "MailLabs-v0.16.3-setup.exe", ["disklabs"] = "DiskLabs-1.0.0-setup.exe",
+            ["maillabs"] = "MailLabs-v0.16.3-setup.exe", ["disklabs"] = "DiskLabs-1.0.0-setup.exe", ["netlabs-home"] = "netlabs-home-1.9.4-windows-x64-setup.exe",
         };
         foreach (var (id, names) in releases)
         {
             var picked = names.Where(Catalog.Find(id)!.Asset).ToList();
             Check(picked.Count == 1 && picked[0] == want[id], $"{id} picks {want[id]} (got {string.Join(", ", picked)})");
         }
-        Check(Catalog.All.Count == 26 && Catalog.Find("cronlabs") is { Paid: true, TrialFile: "CronLabs-Trial-setup.exe" } && Catalog.Find("hikcheck") is { Paid: true, TrialFile: "HikCheck-Trial.exe" }
+        Check(Catalog.Find("netlabs-home") is { Paid: false, Web: "http://localhost:3000/" } && Catalog.All.Count(a => a.Web is not null) == 1, "Net Labs Home opens its page, every other app its window");
+        Check(Catalog.All.Count == 27 && Catalog.Find("cronlabs") is { Paid: true, TrialFile: "CronLabs-Trial-setup.exe" } && Catalog.Find("hikcheck") is { Paid: true, TrialFile: "HikCheck-Trial.exe" }
             && Catalog.Find("netlabs") is { Paid: true, TrialFile: "NetLabs-Trial.exe" } && Catalog.Find("eventlabs") is { Paid: true, TrialFile: null }
-            && Catalog.Find("docklabs") is { Paid: true, TrialFile: "DockLabs-Trial.exe", TrialOffer.Offer: "$6.39" }, "26 apps, Net Labs, Cron Labs, HikCheck, Event Labs and Dock Labs among the paid ones");
+            && Catalog.Find("docklabs") is { Paid: true, TrialFile: "DockLabs-Trial.exe", TrialOffer.Offer: "$6.39" }, "27 apps, Net Labs, Cron Labs, HikCheck, Event Labs and Dock Labs among the paid ones");
         Check(Catalog.All.Where(a => a.Paid).All(a => (a.TrialOffer is not null || a.Id is "hikcheck" or "cronlabs") && (a.Id is "shelf" or "eventlabs" || a.TrialFile is not null)), "every paid app has its trial file and offer, except HikCheck and Cron Labs (no offer) and Event Labs (no trial file)");
         var missing = Catalog.All.Where(a => { try { return Application.GetResourceStream(new Uri($"pack://application:,,,/Icons/{a.Id}.png")) is null; } catch (IOException) { return true; } }).Select(a => a.Id).ToList();
         Check(missing.Count == 0, $"every app has its icon (missing: {string.Join(", ", missing)})");

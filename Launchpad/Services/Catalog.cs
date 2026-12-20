@@ -39,6 +39,11 @@ public sealed record Product(string Id, string Name, string Blurb, bool Paid, st
         _ => null,
     };
 
+    /// <summary>An app that is a server with a page instead of a window: Open shows the page, and its exe is never
+    /// started from here (its installer's scheduled task runs it, elevated, at every start of Windows).</summary>
+    // ponytail: Net Labs Home's default port; a copy moved to another port opens a page that isn't there
+    public string? Web => Id == "netlabs-home" ? "http://localhost:3000/" : null;
+
     public string BuyPage => $"https://protagonistlabs.app/{Id}/?utm_source=launchpad&utm_medium=app&utm_campaign=trial{(TrialOffer is { } o ? $"&code={o.Code}" : "")}&buy=1";
 
     /// <summary>Where Launchpad puts the app: the studio's one folder for programs (Ecosistem v3), portable ones included.</summary>
@@ -82,6 +87,8 @@ public static class Catalog
         new("displaylabs", "Display Labs", "Windows back in place after a game", false, "DisplayLabs.exe", Kind.Inno, "limburatorul/display-labs", n => n.StartsWith("DisplayLabs-v", StringComparison.OrdinalIgnoreCase) && n.EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase), "{914D696E-F745-463C-BBEF-9C0E0BFEAEEB}_is1"),
         new("maillabs", "Mail Labs", "Mail, contacts and a calendar", false, "MailLabs.exe", Kind.Inno, "limburatorul/mail-labs", Ends("-setup.exe"), "{9AFE8BC5-12DF-4746-9E2A-7D1A41DC1CE1}_is1"),
         new("disklabs", "Disk Labs", "Resize, move and clone partitions", false, "DiskLabs.exe", Kind.Inno, "limburatorul/disk-labs", Ends("-setup.exe"), "{3C9E5B41-7A2D-4E68-B1F0-6D2A8C47E915}_is1"),
+        // a DNS filter for the whole home, run as a server (see Web): its release also holds Linux and macOS builds
+        new("netlabs-home", "Net Labs Home", "Blocks ads and trackers for every device", false, "netlabs-home.exe", Kind.Inno, "limburatorul/netlabs-home", Ends("-windows-x64-setup.exe"), "{6F1B3C1E-8B5D-4A55-9E0C-2C7D9B4C61A7}_is1"),
     ];
 
     public static Product? Find(string id) => All.FirstOrDefault(a => a.Id == id);
