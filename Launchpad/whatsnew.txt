@@ -6,6 +6,7 @@
 # show their month's picture, WhatsNew\m<MM>.jpg, which must exist for every month listed.
 
 ## 1.2 | 2026-10-26 | Counted, nothing more
+- **1.2.19:** **GameSqueeze** is on the list: it compresses the games installed on your PC, so they take less room and still start as before. Paid, with a trial you can start from its card, and Launchpad keeps it up to date.
 - **1.2.18:** Launchpad is digitally signed now. Windows names its publisher, Bogdan Tucu, instead of "Unknown publisher". Windows can still show "Windows protected your PC" for a while, until the new certificate has earned its trust: choose More info, then Run anyway. The same goes for the other apps in the list, from their newest versions on.
 - **1.2.17:** **Net Labs Home** is on the list: it blocks ads and trackers for every device at home, phones and TVs included. Free, and Launchpad keeps it up to date. It runs in the background, so Open shows its page in your browser.
 - **1.2.16:** **Dock Labs** is on the list: a dock and menu bar for Windows 11 in place of the taskbar. Paid, with a 14-day trial you can start from its card, and Launchpad keeps it up to date.
