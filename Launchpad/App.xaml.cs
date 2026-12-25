@@ -35,7 +35,7 @@ public partial class App : Application
         base.OnStartup(e);
         SessionEnding += (_, _) => Quitting = true;
 
-        _hub = new Hub { ShowWindow = ShowWindow, AskPurchase = e => PurchaseWindow.Ask(e.App, _window) };
+        _hub = new Hub { ShowWindow = ShowWindow, AskPurchase = e => PurchaseWindow.Ask(e.App, _window), AskClose = CloseConsole };
         _tray = new Tray(_hub, ShowWindow, Quit);
         _hub.Scan();
         if (!e.Args.Contains("--tray")) ShowWindow();
@@ -57,6 +57,12 @@ public partial class App : Application
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { AppLog.Write($"Couldn't write the app card: {ex.Message}"); }
         }) { IsBackground = true, Priority = ThreadPriority.Lowest }.Start();
     }
+
+    /// <summary>Console Labs asks this itself when it updates on its own; a silent install from here would close it without a word.</summary>
+    private bool CloseConsole() =>
+        !Installer.IsRunning(Catalog.Find("consolelabs")!)
+        || MessageBox.Show(_window!, "Update Console Labs now?\n\nEvery Console Labs window closes, with the programs running in it, and a new one opens.",
+                           "Launchpad", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK;
 
     private async Task CheckAll()
     {

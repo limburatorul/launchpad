@@ -21,7 +21,8 @@ public sealed record Product(string Id, string Name, string Blurb, bool Paid, st
     {
         "reel" => "Reel-Trial-Setup.exe", "reminder" => "Reminder-Trial-Setup.exe", "stash" => "Stash-Trial-Setup.exe",
         "frostpane" => "Frostpane-Trial.exe", "planner" => "Planner-Trial.zip", "hikcheck" => "HikCheck-Trial.exe", "cronlabs" => "CronLabs-Trial-setup.exe",
-        "netlabs" => "NetLabs-Trial.exe", "docklabs" => "DockLabs-Trial.exe", "gamesqueeze" => "GameSqueeze-Trial.exe", _ => null,
+        "netlabs" => "NetLabs-Trial.exe", "docklabs" => "DockLabs-Trial.exe", "gamesqueeze" => "GameSqueeze-Trial.exe",
+        "wplabs" => "WpLabs-Trial.exe", "sociallabs" => "SocialLabs-Trial.exe", _ => null,
     };
 
     /// <summary>The paid apps' trial offer, as each app shows it (TRIAL_PRICE / Trial.Price): list price, price with the code, code.</summary>
@@ -37,6 +38,7 @@ public sealed record Product(string Id, string Name, string Blurb, bool Paid, st
         "eventlabs" => ("$6.99", "$5.59", "TRIALEND"),
         "docklabs" => ("$7.99", "$6.39", "TRIALEND"),
         "gamesqueeze" => ("$6.99", "$5.59", "TRIALEND"),
+        "wplabs" or "sociallabs" => ("$9.99", "$7.99", "TRIALEND"),
         _ => null,
     };
 
@@ -73,6 +75,8 @@ public static class Catalog
         new("eventlabs", "Event Labs", "Who tries to get in over Remote Desktop", true, "EventLabs.exe", Kind.Inno, null, None, "{7E002315-3FD2-4848-9AD3-91A09D9D8FCF}_is1"),
         new("docklabs", "Dock Labs", "A dock and menu bar for Windows 11", true, "DockLabs.exe", Kind.Inno, null, None, "{43A4F8D0-5412-47B2-8BF9-7C57F8A7F10F}_is1"),
         new("gamesqueeze", "GameSqueeze", "Installed games in less disk space", true, "GameSqueeze.exe", Kind.Inno, null, None, "{7D3B6C1E-4F2A-4B8E-9C5D-2A1F0E6B9D47}_is1"),
+        new("wplabs", "WP Labs", "All your WordPress blogs in one window", true, "WpLabs.exe", Kind.Inno, null, None, "{4B1F7C2E-8D3A-4E6B-9A51-2C7D0E8F3B64}_is1"),
+        new("sociallabs", "Social Labs", "Plans and sends your social media posts", true, "SocialLabs.exe", Kind.Inno, null, None, "{D2BEC89C-DEED-4DC4-8354-6BBC06535C50}_is1"),
         new("filelabs", "File Labs", "A file manager with tabs and previews", false, "FileLabs.exe", Kind.Inno, "limburatorul/file-labs", Ends("-setup.exe"), "{7E4C2B9A-3F1D-4C8E-9A6B-51D0C2E8F4A7}_is1"),
         new("backuplabs", "Backup Labs", "Backups on a schedule, to any drive", false, "BackupLabs.exe", Kind.Inno, "limburatorul/backup-labs", Ends("-setup.exe"), "{3B9E6A12-8C4D-4F7B-A1E5-6D2F0B8C9E34}_is1"),
         new("spacescan", "SpaceScan", "See what fills your drives", false, "SpaceScan.exe", Kind.Inno, "limburatorul/spacescan", Ends("-setup.exe"), "{5B7F3C21-9D4A-4E86-B0C7-2A9E6F1D8B53}_is1"),
@@ -89,6 +93,7 @@ public static class Catalog
         new("displaylabs", "Display Labs", "Windows back in place after a game", false, "DisplayLabs.exe", Kind.Inno, "limburatorul/display-labs", n => n.StartsWith("DisplayLabs-v", StringComparison.OrdinalIgnoreCase) && n.EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase), "{914D696E-F745-463C-BBEF-9C0E0BFEAEEB}_is1"),
         new("maillabs", "Mail Labs", "Mail, contacts and a calendar", false, "MailLabs.exe", Kind.Inno, "limburatorul/mail-labs", Ends("-setup.exe"), "{9AFE8BC5-12DF-4746-9E2A-7D1A41DC1CE1}_is1"),
         new("disklabs", "Disk Labs", "Resize, move and clone partitions", false, "DiskLabs.exe", Kind.Inno, "limburatorul/disk-labs", Ends("-setup.exe"), "{3C9E5B41-7A2D-4E68-B1F0-6D2A8C47E915}_is1"),
+        new("consolelabs", "Console Labs", "cmd and PowerShell at one prompt", false, "ConsoleLabs.exe", Kind.Inno, "limburatorul/console-labs", Ends("-setup.exe"), "{8E1F6D27-4B39-4C5A-9E02-7A6D13C8B5F1}_is1"),
         // a DNS filter for the whole home, run as a server (see Web): its release also holds Linux and macOS builds
         new("netlabs-home", "Net Labs Home", "Blocks ads and trackers for every device", false, "netlabs-home.exe", Kind.Inno, "limburatorul/netlabs-home", Ends("-windows-x64-setup.exe"), "{6F1B3C1E-8B5D-4A55-9E0C-2C7D9B4C61A7}_is1"),
     ];

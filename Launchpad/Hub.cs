@@ -42,6 +42,9 @@ public sealed class Entry(Product app)
         {
             if (Available is not { } a) return null;
             if (!App.Paid) return a.File is { } f ? (JobKind.Free, f) : null;
+            // WP Labs, Social Labs and Dock Labs leave no card that says which copy this is: with a trial on the clock and no
+            // purchase shared, a trial and a bought copy look the same, so the app's own updater takes it from here
+            if (Installed is { Trial: false } && Ecosystem.Card(App.Id) is null && Purchase.Read(App.Id) is null && TrialClock.Read(App.Id) is not null) return null;
             if (Installed is null || Installed.Trial) return TrialEnded || a.File is null ? null : (JobKind.Trial, a.File);
             if (App.Id == "shelf")
                 return a.File is { } setup && a.Published is { } published && Purchase.ShelfUntil(Purchase.Read("shelf")?.Licence) is { } until
@@ -65,6 +68,8 @@ public sealed class Hub
     public Action? ShowWindow { get; set; }
     /// <summary>Asks for a paid app's purchase when none is shared yet (the purchase window); null = cancelled.</summary>
     public Func<Entry, Bought?>? AskPurchase { get; set; }
+    /// <summary>Asked before Console Labs is updated: its open windows close, with whatever runs in them. False = leave it as it is.</summary>
+    public Func<bool>? AskClose { get; set; }
     private bool _installing;
     /// <summary>Apps asked for while a batch runs: they go next, as their own batch, instead of being ignored.</summary>
     private readonly List<Entry> _queued = [];
@@ -197,6 +202,7 @@ public sealed class Hub
         foreach (var e in entries)
         {
             if (e.Route is not { } route) continue;
+            if (e.App.Id == "consolelabs" && e.Installed is not null && AskClose?.Invoke() == false) continue;
             Bought? purchase = null;
             if (route.Kind == JobKind.Bought && e.App.Id != "shelf")
             {
