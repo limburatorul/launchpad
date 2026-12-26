@@ -39,7 +39,6 @@ public partial class App : Application
         _tray = new Tray(_hub, ShowWindow, Quit);
         _hub.Scan();
         if (!e.Args.Contains("--tray")) ShowWindow();
-        WhatsNewWindow.OpenOnceAfterUpdate();
 
         new Thread(() => { while (show.WaitOne()) Dispatcher.Invoke(ShowWindow); }) { IsBackground = true }.Start();
 
@@ -81,6 +80,7 @@ public partial class App : Application
         }
         _hub!.Scan();
         _window.Show();
+        WhatsNewWindow.OpenOnceAfterUpdate();      // with the window, never by itself: an update leaves a Launchpad in the tray there
         if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
         _window.Activate();
     }

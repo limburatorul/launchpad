@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -86,12 +87,15 @@ public static class Installer
 
         if (ready.Count > 0)
         {
-            var running = ready.Select(r => r.Job.App).Where(IsRunning).ToList();
+            var running = ready.Select(r => r.Job.App).Where(a => a.Web is null && IsRunning(a)).Select(a => (App: a, Open: HasWindow(a))).ToList();
             foreach (var (job, _) in ready) progress(job.App.Id, "Installing…", null);
             foreach (var pair in await Elevate(ready, token)) outcomes[pair.Key] = pair.Value;
-            // Inno installers start their app again themselves; electron-builder's /S doesn't, so what was running is started here, as the user.
-            foreach (var app in running.Where(a => a.Web is null && !IsRunning(a)))
-                if (Detect.Find(app) is { } found) Open(found.Exe);
+            // Inno installers (most) and Nexus' start their app again themselves, a moment after they end; electron-builder's /S
+            // doesn't. What was running and isn't by then is started here, as the user, the way it was: a second start of
+            // one that is only slow to come would bring its window up.
+            for (int i = 0; i < 20 && running.Any(r => (r.App.Kind == Kind.Inno || r.App.Id == "nexus") && !IsRunning(r.App)); i++) await Task.Delay(500, CancellationToken.None);
+            foreach (var (app, open) in running.Where(r => !IsRunning(r.App)))
+                if (Detect.Find(app) is { } found) Open(found.Exe, open ? "" : app.TrayArgument);
         }
         foreach (var (job, path) in ready) TryDelete(path);
         // a portable exe may carry no version of its own (Auto Clicker's PyInstaller build): remember the one installed
@@ -295,9 +299,30 @@ public static class Installer
     public static bool IsRunning(Product app) =>
         Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app.Exe)).Length > 0;
 
-    public static void Open(string target)
+    /// <summary>A window of the app is on the screen or minimized; one that only sits in the notification area has none.
+    /// Same test as NoteWindows in the installers: visible, with a title, not a tool window.</summary>
+    private static bool HasWindow(Product app) =>
+        HasWindow(Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app.Exe)).Select(p => p.Id).ToHashSet());
+
+    internal static bool HasWindow(HashSet<int> ids)
     {
-        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+        for (var window = FindWindowEx(0, 0, null, null); window != 0; window = FindWindowEx(0, window, null, null))
+        {
+            GetWindowThreadProcessId(window, out int id);
+            if (ids.Contains(id) && IsWindowVisible(window) && GetWindowTextLength(window) > 0 && (GetWindowLong(window, -20) & 0x80) == 0) return true;
+        }
+        return false;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "FindWindowExW")] private static extern nint FindWindowEx(nint parent, nint after, string? className, string? title);
+    [DllImport("user32.dll")] private static extern int GetWindowThreadProcessId(nint window, out int processId);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll", EntryPoint = "GetWindowTextLengthW")] private static extern int GetWindowTextLength(nint window);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(nint window, int index);
+
+    public static void Open(string target, string arguments = "")
+    {
+        try { Process.Start(new ProcessStartInfo(target, arguments) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { AppLog.Write($"Couldn't open {target}: {ex.Message}"); }
     }
 

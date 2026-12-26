@@ -103,6 +103,17 @@ public static class SelfTest
             var picked = names.Where(Catalog.Find(id)!.Asset).ToList();
             Check(picked.Count == 1 && picked[0] == want[id], $"{id} picks {want[id]} (got {string.Join(", ", picked)})");
         }
+        Check(Catalog.Find("stash")!.TrayArgument == "-Tray" && Catalog.Find("nexus")!.TrayArgument == "/tray" && Catalog.Find("shelf")!.TrayArgument == "--hidden" && Catalog.Find("maillabs")!.TrayArgument == "--tray",
+            "an app that sat in the notification area is started there again");
+        var probe = new Window { Title = "Probe", Width = 200, Height = 100, Left = -5000, Top = -5000, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        var self = new HashSet<int> { Environment.ProcessId };
+        new System.Windows.Interop.WindowInteropHelper(probe).EnsureHandle();
+        bool hidden = Services.Installer.HasWindow(self);
+        probe.Show(); bool shown = Services.Installer.HasWindow(self);
+        probe.WindowState = WindowState.Minimized; bool minimized = Services.Installer.HasWindow(self);
+        probe.Hide(); bool again = Services.Installer.HasWindow(self);
+        probe.Close();
+        Check(!hidden && shown && minimized && !again, $"a hidden window doesn't count as open, a minimized one does ({hidden}, {shown}, {minimized}, {again})");
         Check(Catalog.Find("netlabs-home") is { Paid: false, Web: "http://localhost:3000/" } && Catalog.All.Count(a => a.Web is not null) == 1, "Net Labs Home opens its page, every other app its window");
         Check(Catalog.All.Count == 31 && Catalog.Find("cronlabs") is { Paid: true, TrialFile: "CronLabs-Trial-setup.exe" } && Catalog.Find("hikcheck") is { Paid: true, TrialFile: "HikCheck-Trial.exe" }
             && Catalog.Find("netlabs") is { Paid: true, TrialFile: "NetLabs-Trial.exe" } && Catalog.Find("eventlabs") is { Paid: true, TrialFile: null }

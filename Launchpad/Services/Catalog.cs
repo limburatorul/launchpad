@@ -47,6 +47,9 @@ public sealed record Product(string Id, string Name, string Blurb, bool Paid, st
     // ponytail: Net Labs Home's default port; a copy moved to another port opens a page that isn't there
     public string? Web => Id == "netlabs-home" ? "http://localhost:3000/" : null;
 
+    /// <summary>Starts the app in the notification area, without its window. An app that has no such start ignores it.</summary>
+    public string TrayArgument => Id switch { "stash" => "-Tray", "nexus" => "/tray", _ => Kind == Kind.Nsis ? "--hidden" : "--tray" };
+
     public string BuyPage => $"https://protagonistlabs.app/{Id}/?utm_source=launchpad&utm_medium=app&utm_campaign=trial{(TrialOffer is { } o ? $"&code={o.Code}" : "")}&buy=1";
 
     /// <summary>Where Launchpad puts the app: the studio's one folder for programs (Ecosistem v3), portable ones included.</summary>
