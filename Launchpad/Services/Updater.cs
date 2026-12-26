@@ -1,59 +1,93 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
 
 namespace Launchpad.Services;
 
 /// <summary>
-/// Launchpad updates itself the way the studio's free apps do (vault Ecosistem-v3 §4): GitHub's latest release, the
-/// setup checked against its published SHA-256, run through UAC silently; the installer starts Launchpad again. Declining
-/// the prompt leaves this copy running, with "Update not installed". It's offered with a notice, once per version a session.
+/// Launchpad updates itself the way the studio's apps do (vault Autoupdate-2-si-teme-brief): GitHub's latest release, the
+/// setup downloaded by itself and checked against its published SHA-256, then offered at the bottom of the sidebar and on
+/// Launchpad's own card until it's installed; no notice over the user's work (theirs, 26.12). The setup asks for admin itself, stops this
+/// copy and starts the new one; declining the prompt leaves this copy running, with "Update not installed".
 /// </summary>
 public static class Updater
 {
     public const string Repo = "limburatorul/launchpad";
-    private static readonly Product Self = new("launchpad", "Launchpad", "", false, "Launchpad.exe", Kind.Inno, Repo, n => n.EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase), null);
-    private static Version? _offered;
+    internal static readonly Product Self = new("launchpad", "Launchpad", "Installs and updates all these apps", false, "Launchpad.exe", Kind.Inno, Repo,
+        n => n.EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase), null);
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
+    /// <summary>Where the setup waits: temp, not the data folder, which Backup Labs backs up. The self-test uses its own.</summary>
+    internal static string Folder = Path.Combine(Path.GetTempPath(), "ProtagonistLabs", "Launchpad");
+    /// <summary>The download itself; the self-test puts its own here.</summary>
+    internal static Func<Download, string, IProgress<double>?, CancellationToken, Task<string>> Fetch = Feeds.Fetch;
 
     public static Version Current => typeof(Updater).Assembly.GetName().Version is { } v ? new Version(v.Major, v.Minor, v.Build) : new Version(0, 0, 0);
 
     /// <summary>A copy installed by its setup (Program Files, with its uninstaller), not a build run from bin\.</summary>
     public static bool Installed => File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
 
-    public static async Task<Available?> Check()
+    /// <summary>Looks for a newer Launchpad, puts it on Launchpad's card, downloads it, then offers it as ready.</summary>
+    public static async Task CheckAndOffer(Hub hub)
     {
-        var latest = await Feeds.Latest(Self);
-        return latest is { File: not null } && latest.Version > Current ? latest : null;
+        if (!Installed || await Feeds.Latest(Self) is not { File: not null } latest) return;
+        hub.FoundSelf(latest);
+        if (latest.Version <= Current) return;
+        try { (await Ready(latest.File, null, CancellationToken.None)).Dispose(); }
+        catch (Exception ex) when (Failed(ex)) { AppLog.Write($"Self-update not downloaded, tried again at the next check: {ex.Message}"); return; }
+        hub.SelfIsReady(latest.Version);
     }
 
-    public static async Task CheckAndOffer(Action quit)
+    /// <summary>The setup, on the disk and just checked: the one downloaded earlier when it's still right, downloaded again
+    /// otherwise. It comes back open for reading, so nothing can write to it between the check and the moment it runs.</summary>
+    internal static async Task<FileStream> Ready(Download file, IProgress<double>? progress, CancellationToken token)
     {
-        if (!Installed || await Check() is not { } latest || latest.Version == _offered) return;
-        _offered = latest.Version;
-        Notice.Post(new NoticeContent([Theme.Icon("launchpad")], $"Launchpad {latest.Version.ToString(3)} is ready",
-            Entry.OnlyNames(latest.Notes, "Launchpad", latest.Version) ? "A new version of Launchpad is out." : latest.Notes, null, null,
-            "Update", () => _ = Install(latest, quit), null, "self:" + latest.Version, () => true));
+        await Gate.WaitAsync(token);
+        try
+        {
+            var path = Path.Combine(Folder, Path.GetFileName(file.FileName));
+            if (Directory.Exists(Folder))
+                foreach (var old in Directory.GetFiles(Folder).Where(f => !f.Equals(path, StringComparison.OrdinalIgnoreCase)))
+                    try { File.Delete(old); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }     // in use: next time
+            if (await Open(path, file) is { } waiting) return waiting;
+            await Fetch(file, Folder, progress, token);
+            return await Open(path, file) ?? throw new IOException("The download changed on the disk");
+        }
+        finally { Gate.Release(); }
     }
 
-    public static async Task Install(Available latest, Action quit)
+    private static async Task<FileStream?> Open(string path, Download file)
+    {
+        if (!File.Exists(path)) return null;
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (Convert.ToHexString(await SHA256.HashDataAsync(stream)).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase)) return stream;
+        stream.Dispose();
+        File.Delete(path);
+        return null;
+    }
+
+    private static bool Failed(Exception ex) => ex is IOException or System.Net.Http.HttpRequestException or TaskCanceledException or Win32Exception or UnauthorizedAccessException;
+
+    /// <summary>Runs the setup and waits for it. When all goes well it stops this copy and starts the new one, so this
+    /// comes back only when nothing was installed, with what to say on the card. <paramref name="started"/>: the setup is running.</summary>
+    public static async Task<string> Install(Available latest, IProgress<double>? progress, Action started)
     {
         try
         {
-            var setup = await Feeds.Fetch(latest.File!, Installer.DownloadFolder, null, CancellationToken.None);
-            Process.Start(new ProcessStartInfo(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true, Verb = "runas" });
-            quit();
+            using var setup = await Ready(latest.File!, progress, CancellationToken.None);
+            // Not Verb = "runas": started elevated, Setup has no un-elevated half to start Launchpad from, and it came back
+            // as administrator (02.11.2026). It asks for admin itself, so a "No" to that shows only in how it ends.
+            using var process = Process.Start(new ProcessStartInfo(setup.Name, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true })!;
+            started();
+            await process.WaitForExitAsync();
+            AppLog.Write($"Self-update not installed: setup ended with {process.ExitCode}");
+            return "Update not installed.";
         }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
-        {
-            Notice.Post(new NoticeContent([Theme.Icon("launchpad")], "Update not installed", "Launchpad keeps running as it is. The update is offered again the next time Launchpad starts.",
-                null, null, "OK", () => { }, null, "self-declined:" + latest.Version, () => true, Later: false));
-        }
-        catch (Exception ex) when (ex is IOException or System.Net.Http.HttpRequestException or TaskCanceledException or Win32Exception or UnauthorizedAccessException)
+        catch (Exception ex) when (Failed(ex))
         {
             AppLog.Write($"Self-update failed: {ex.Message}");
-            // the user pressed Update and its notice is gone: without this nothing would say the download failed
-            Notice.Post(new NoticeContent([Theme.Icon("launchpad")], "Couldn't download the update", "Launchpad keeps running as it is. The update is offered again the next time Launchpad starts.",
-                null, null, "OK", () => { }, null, "self-failed:" + latest.Version, () => true, Later: false));
+            return "Couldn't download the update.";
         }
     }
 }

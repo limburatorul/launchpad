@@ -68,9 +68,29 @@ public sealed class Notice : Window
     }
 
     [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, [Out] int[] rect);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint nearest);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, [In, Out] int[] info);
 
-    /// <summary>QUNS_ACCEPTS_NOTIFICATIONS only: not during a full-screen app, a presentation or quiet hours.</summary>
-    private static bool CanInterrupt() => SHQueryUserNotificationState(out int state) != 0 || state == 5;
+    /// <summary>Not during a full-screen app, a presentation or quiet hours. Windows also says "busy" (2) with nothing full
+    /// screen (26.12.2026: with only the desktop covering it), and then a notice would never come: that one
+    /// counts only while the window in front covers its screen.</summary>
+    private static bool CanInterrupt()
+    {
+        if (SHQueryUserNotificationState(out int state) != 0 || state == 5) return true;
+        if (state is not (2 or 7)) return false;
+        var front = GetForegroundWindow();
+        GetWindowThreadProcessId(front, out uint owner);
+        GetWindowThreadProcessId(GetShellWindow(), out uint shell);
+        int[] window = new int[4], screen = new int[10];
+        screen[0] = 40; // MONITORINFO: its size, the screen, the work area, flags
+        return owner == shell || IsZoomed(front) || !GetWindowRect(front, window) || !GetMonitorInfo(MonitorFromWindow(front, 2), screen)
+            || window[0] > screen[1] || window[1] > screen[2] || window[2] < screen[3] || window[3] < screen[4];
+    }
 
     private readonly string _key;
     private readonly TextBlock _title;
@@ -125,7 +145,7 @@ public sealed class Notice : Window
         close.Click += (_, _) => Leave();
         DockPanel.SetDock(close, Dock.Right);
         top.Children.Add(close);
-        _title = new TextBlock { Text = c.Title, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) };
+        _title = new TextBlock { Text = c.Title, Foreground = Theme.Text, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) };
         top.Children.Add(_title);
         text.Children.Add(top);
         text.Children.Add(new TextBlock { Text = c.Body, Foreground = Theme.TextDim, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
@@ -150,11 +170,25 @@ public sealed class Notice : Window
         card.Child = grid;
         Content = card;
 
-        if (c.OnOpen is { } open)
+        if (c.OnOpen is not null) card.Cursor = Cursors.Hand;
+        // dragged anywhere but on its buttons (they keep the press to themselves); a press that didn't move it opens
+        card.MouseLeftButtonDown += (_, _) =>
         {
-            card.Cursor = Cursors.Hand;
-            card.MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is not Button && FindParent<Button>(e.OriginalSource as DependencyObject) is null) { open(); Leave(); } };
-        }
+            double left = Left, top = Top;
+            _life!.Stop();
+            DragMove();
+            _life.Start();
+            if (Math.Abs(Left - left) + Math.Abs(Top - top) < 4)
+            {
+                (Left, Top) = (left, top);
+                if (c.OnOpen is { } open) { open(); Leave(); }
+                return;
+            }
+            _moved = true;
+            Left = Math.Clamp(Left, SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - ActualWidth);
+            Top = Math.Clamp(Top, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - ActualHeight);
+            Place();
+        };
 
         _life = new DispatcherTimer { Interval = TimeSpan.FromSeconds(c.NewPrice is null ? 20 : 40) };
         _life.Tick += (_, _) => { if (!IsMouseOver) Leave(); };
@@ -165,12 +199,6 @@ public sealed class Notice : Window
             var hwnd = new WindowInteropHelper(this).Handle;
             SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | 0x08000000 | 0x80);
         };
-    }
-
-    private static T? FindParent<T>(DependencyObject? d) where T : DependencyObject
-    {
-        while (d is not null && d is not T) d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
-        return d as T;
     }
 
     private void Appear()
@@ -197,13 +225,14 @@ public sealed class Notice : Window
         for (int i = Open.Count - 1; i >= 0; i--)
         {
             var n = Open[i];
+            if (n._moved) continue;     // where the user put it
             n.Left = area.Right - n.ActualWidth - 6;
             n.Top = bottom - n.ActualHeight;
             bottom = n.Top;
         }
     }
 
-    private bool _leaving;
+    private bool _leaving, _moved;
 
     private void Leave()
     {

@@ -6,6 +6,9 @@
 # show their month's picture, WhatsNew\m<MM>.jpg, which must exist for every month listed.
 
 ## 1.2 | 2026-10-26 | Counted, nothing more
+- **1.2.21:** Launchpad has a card of its own now, the first under **Installed**. Its new version downloads by itself, and waits at the bottom of the sidebar and on that card until you install it. Updates no longer pop up over what you're doing: the menu of the icon by the clock has them too. **Update all** includes Launchpad too, after the other apps.
+- **1.2.21:** The question before Console Labs is updated and the menu of the icon by the clock are drawn in Launchpad's own style, no longer in Windows'.
+- **1.2.21:** After updating itself, Launchpad opens again, with your normal rights. It used to come back as administrator.
 - **1.2.20:** Three apps join the list. **Console Labs** is a small terminal for Windows 11 where Command Prompt and PowerShell commands work at the same prompt; it is free, and Launchpad asks before an update closes its windows. **WP Labs** looks after all your WordPress blogs in one window, and **Social Labs** plans and sends your social media posts. Both are paid, with a 14-day trial you can start from their cards.
 - **1.2.19:** **GameSqueeze** is on the list: it compresses the games installed on your PC, so they take less room and still start as before. Paid, with a trial you can start from its card, and Launchpad keeps it up to date.
 - **1.2.18:** Launchpad is digitally signed now. Windows names its publisher, Bogdan Tucu, instead of "Unknown publisher". Windows can still show "Windows protected your PC" for a while, until the new certificate has earned its trust: choose More info, then Run anyway. The same goes for the other apps in the list, from their newest versions on.

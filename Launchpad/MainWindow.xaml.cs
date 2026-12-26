@@ -39,10 +39,12 @@ public partial class MainWindow : Window
         WhatsNew.Click += (_, _) => WhatsNewWindow.Open();
         Pizza.Click += (_, _) => Installer.Open("https://buymeacoffee.com/protagonistlabs");
         Nudge.Attach(Pizza, this);
-        TeaserIcon.Source = Theme.Icon("shelf");
-        TeaserLink.Click += (_, _) => Installer.Open(Catalog.Find("shelf")!.Page("teaser"));
         foreach (var filter in new[] { ShowAll, ShowUpdates, ShowInstalled, ShowMissing }) filter.Checked += (_, _) => Render();
         HeroButton.Click += async (_, _) => await _hub.UpdateAll();
+        SelfInstall.Click += async (_, _) => await _hub.Install([_hub.Self]);
+        SelfLink.Click += async (_, _) => await _hub.Install([_hub.Self]);
+        SelfLater.Click += (_, _) => { _later = _hub.SelfReady; RenderSelf(); };
+        _hub.Changed += RenderSelf;
         _hub.Changed += Render;
         _hub.Progressed += e => { Announce(e); if (_bars.TryGetValue(e.App.Id, out var bar)) Draw(e, bar.Status, bar.Fill); else Render(); };
         _clock.Tick += (_, _) => RenderChecked();
@@ -62,6 +64,19 @@ public partial class MainWindow : Window
         Render();
     }
 
+    private Version? _later;
+
+    private void RenderSelf()
+    {
+        var ready = _hub.Self.HasUpdate ? _hub.SelfReady : null;
+        SelfBar.Visibility = ready is not null && ready != _later ? Visibility.Visible : Visibility.Collapsed;
+        SelfLink.Visibility = ready is not null && ready == _later ? Visibility.Visible : Visibility.Collapsed;
+        if (ready is null) return;
+        SelfTitle.Text = _hub.Self.Last is { Ok: false } failed ? failed.Message : $"Launchpad {ready.ToString(3)} is ready";
+        SelfLink.Content = $"Install version {ready.ToString(3)}";
+        SelfInstall.IsEnabled = SelfLink.IsEnabled = _hub.Self.Busy is null;
+    }
+
     private void RenderChecked() =>
         Checked.Text = _hub.Checking ? "Checking for updates…"
             : Feeds.LimitedUntil is { } until ? $"GitHub is limiting checks from this connection. Trying again at {until.ToLocalTime():HH:mm}."
@@ -79,22 +94,21 @@ public partial class MainWindow : Window
         if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(Render); return; }
         var updates = _hub.Updates.ToList();
         // the ones with an update lead, as in the mockup; the sort is stable, so the rest keep the catalogue's order
-        var installed = _hub.InstalledApps.OrderByDescending(e => e.HasUpdate).ToList();
+        // Launchpad's own card is the first of the installed ones
+        var installed = _hub.InstalledApps.Prepend(_hub.Self).OrderByDescending(e => e.HasUpdate).ToList();
         var missing = _hub.Missing.ToList();
-        CountAll.Text = _hub.Entries.Count.ToString();
+        CountAll.Text = (installed.Count + missing.Count).ToString();
         CountUpdates.Text = updates.Count.ToString();
         UpdatesBadge.Visibility = updates.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         CountInstalled.Text = installed.Count.ToString();
         CountMissing.Text = missing.Count.ToString();
         // a filter's content is a panel (its label and its count), and a panel gives a screen reader no name to read
-        AutomationProperties.SetName(ShowAll, $"All apps, {_hub.Entries.Count}");
+        AutomationProperties.SetName(ShowAll, $"All apps, {CountAll.Text}");
         AutomationProperties.SetName(ShowUpdates, $"Updates, {updates.Count}");
         AutomationProperties.SetName(ShowInstalled, $"Installed, {installed.Count}");
         AutomationProperties.SetName(ShowMissing, $"Not installed, {missing.Count}");
         RenderChecked();
         RenderHero(updates);
-        Teaser.Visibility = ShowAll.IsChecked == true && _hub.Entries.FirstOrDefault(e => e.App.Id == "shelf")?.Available?.Version is not { Major: >= 6 }
-            ? Visibility.Visible : Visibility.Collapsed;
 
         Sections.Children.Clear();
         _bars.Clear();
@@ -109,9 +123,9 @@ public partial class MainWindow : Window
         if (ShowAll.IsChecked == true || ShowInstalled.IsChecked == true)
         {
             // "below" is only true under All apps, where the rest of the apps follow
-            if (installed.Count == 0) Sections.Children.Add(Empty("No Protagonist Labs apps yet", (ShowAll.IsChecked == true ? "Pick one below" : "Pick one under Not installed")
+            if (installed.Count == 1) Sections.Children.Add(Empty("No Protagonist Labs apps yet", (ShowAll.IsChecked == true ? "Pick one below" : "Pick one under Not installed")
                 + ": free apps install in one click, paid apps start a 14-day trial."));
-            else AddSection("Installed", installed);
+            AddSection("Installed", installed);
         }
         if (ShowAll.IsChecked == true || ShowMissing.IsChecked == true)
         {
@@ -119,7 +133,7 @@ public partial class MainWindow : Window
             else if (ShowMissing.IsChecked == true)
                 Sections.Children.Add(Empty("You have every app", $"All {_hub.Entries.Count} Protagonist Labs apps are installed. New ones appear here when they come out."));
         }
-        foreach (var e in _hub.Entries) Announce(e);
+        foreach (var e in _hub.Entries.Append(_hub.Self)) Announce(e);
         RestoreFocus();
     }
 
@@ -351,6 +365,12 @@ public partial class MainWindow : Window
                                                  : $"Opens {e.App.Name}, which offers its update a few seconds after it starts";
             button.Click += (_, _) => _hub.Open(e);
             AutomationProperties.SetName(button, $"Open {e.App.Name} to update it");
+        }
+        else if (e == _hub.Self)
+        {
+            button = new Button { Content = "What's new", Style = Theme.GhostButton };
+            button.Click += (_, _) => WhatsNewWindow.Open();
+            AutomationProperties.SetName(button, "What's new in Launchpad");
         }
         else if (e.Installed is not null)
         {

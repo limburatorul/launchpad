@@ -25,6 +25,17 @@
                         <Button x:Name="WhatsNew" Style="{StaticResource LinkButton}" Content="What's new" FontSize="12" />
                     </WrapPanel>
                     <TextBlock x:Name="VersionText" Foreground="{StaticResource TextMute}" FontSize="11" Margin="0,8,0,0" />
+                    <!-- a newer Launchpad, downloaded: here until it's installed; Later folds it to the link -->
+                    <Border x:Name="SelfBar" Background="{StaticResource HeroBack}" BorderBrush="#3B2A60" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="-12,12,-4,0" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock x:Name="SelfTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="SelfInstall" Style="{StaticResource PrimaryButton}" Content="Install and restart" FontSize="12" Padding="10,5" Margin="0,0,6,0" />
+                                <Button x:Name="SelfLater" Style="{StaticResource LinkButton}" Content="Later" FontSize="12" VerticalAlignment="Center" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="SelfLink" Style="{StaticResource LinkButton}" FontSize="12" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" />
                 </StackPanel>
                 <StackPanel>
                     <RadioButton x:Name="ShowAll" Style="{StaticResource NavButton}" GroupName="f" IsChecked="True">
@@ -49,9 +60,6 @@
         </Border>
 
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-            <ScrollViewer.Resources>
-                <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScroll}" />
-            </ScrollViewer.Resources>
             <StackPanel Margin="26,22,26,26">
                 <!-- shown only while something has an update -->
                 <Border x:Name="Hero" Background="{StaticResource HeroBack}" BorderBrush="#3B2A60" BorderThickness="1" CornerRadius="14" Padding="24,20" Margin="0,0,0,8" ClipToBounds="True">
@@ -61,18 +69,6 @@
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="HeroTitle" FontSize="22" FontWeight="SemiBold" />
                             <TextBlock x:Name="HeroNotes" Foreground="#C9C3E0" Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
-                <!-- the next big Shelf, until its release is out; then it goes by itself -->
-                <Border x:Name="Teaser" Background="#1A1530" BorderBrush="#3B2A60" BorderThickness="1" CornerRadius="14" Padding="20,14" Margin="0,0,0,8">
-                    <DockPanel>
-                        <Button x:Name="TeaserLink" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="See Shelf ↗" VerticalAlignment="Center" Margin="16,0,0,0"
-                                AutomationProperties.Name="Shelf's page" />
-                        <Image x:Name="TeaserIcon" DockPanel.Dock="Left" Width="44" Height="44" Margin="0,0,16,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Shelf 6.6.6 is on its way" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="The biggest Shelf update so far, and it's nearly ready." Foreground="#C9C3E0" Margin="0,3,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </DockPanel>
                 </Border>

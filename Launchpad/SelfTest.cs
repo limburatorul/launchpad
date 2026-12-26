@@ -34,6 +34,7 @@ public static class SelfTest
             Trials(temp);
             Notices(temp);
             Staging(temp);
+            SelfUpdate(temp);
             Registration(temp);
             Counting();
             Wording();
@@ -464,7 +465,7 @@ public static class SelfTest
             // a line is drawn a little taller than LineHeight (the font's own height wins), so two lines are about 29 and three about 44
             return text.DesiredSize.Height - text.Margin.Top - text.Margin.Bottom <= text.LineHeight * 2.5;
         }
-        var tooLong = Catalog.All.Where(a => !Fits(a.Blurb)).Select(a => a.Name).ToList();
+        var tooLong = Catalog.All.Append(Updater.Self).Where(a => !Fits(a.Blurb)).Select(a => a.Name).ToList();
         Check(tooLong.Count == 0, $"every description fits two lines on its card{(tooLong.Count == 0 ? "" : ": not " + string.Join(", ", tooLong))}");
         Check(!Fits("Scheduled jobs for Windows, on time or on events"), "a description of three lines is caught");
     }
@@ -527,6 +528,56 @@ public static class SelfTest
         finally { Feeds.GitHubApi = api; Feeds.Site = site; Feeds.SiteGap = gap; State.File = savedState; Notice.Muted = muted; AppLog.File = log; server.Stop(); }
     }
 
+    /// <summary>Launchpad's own update: downloaded once, used again after a restart, never run when it isn't what was published.</summary>
+    private static void SelfUpdate(string temp)
+    {
+        var (folder, fetch) = (Updater.Folder, Updater.Fetch);
+        Updater.Folder = Path.Combine(temp, "self-update");
+        var good = "the setup as published"u8.ToArray();
+        var sent = good;
+        int downloads = 0;
+        Updater.Fetch = async (file, to, _, token) =>
+        {
+            downloads++;
+            Directory.CreateDirectory(to);
+            var path = Path.Combine(to, file.FileName);
+            await File.WriteAllBytesAsync(path, sent, token);
+            return path;
+        };
+        var setup = new Download("https://github.com/x/Launchpad-9.0.0-setup.exe", "Launchpad-9.0.0-setup.exe", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(good)).ToLowerInvariant(), good.Length);
+        // off the UI thread, whose awaits this test would block
+        void Get(Action<FileStream>? open = null) => Task.Run(async () => { using var s = await Updater.Ready(setup, null, CancellationToken.None); open?.Invoke(s); }).GetAwaiter().GetResult();
+        try
+        {
+            Directory.CreateDirectory(Updater.Folder);
+            var older = Path.Combine(Updater.Folder, "Launchpad-8.0.0-setup.exe");
+            File.WriteAllText(older, "old");
+            bool locked = false;
+            Get(s => { try { File.WriteAllText(s.Name, "swapped"); } catch (IOException) { locked = true; } });
+            Check(downloads == 1 && !File.Exists(older), "own update: downloaded, and the older setup is gone");
+            Check(locked, "own update: nothing can write to the setup between its check and its start");
+            Get();
+            Check(downloads == 1, "own update: the setup already here is used again, not downloaded again");
+            var path = Path.Combine(Updater.Folder, setup.FileName);
+            File.WriteAllText(path, "swapped while it waited");
+            Get(s => { using var r = new StreamReader(s); s.Position = 0; Check(r.ReadToEnd() == "the setup as published", "own update: a setup changed while it waited is thrown away and downloaded again"); });
+            Check(downloads == 2, "own update: ... with one more download");
+            File.Delete(path);
+            sent = "not what was published"u8.ToArray();
+            bool refused = false;
+            try { Get(); } catch (IOException) { refused = true; }
+            Check(refused && !File.Exists(path), "own update: a download with another checksum is refused and deleted");
+
+            var hub = new Hub();
+            Check(!hub.Updates.Contains(hub.Self) && hub.Entries.All(e => e.App.Id != "launchpad"), "Launchpad isn't one of the catalogue's apps, and has no update by default");
+            hub.FoundSelf(new Available(new Version(99, 0, 0), "", setup));
+            Check(hub.Updates.Last() == hub.Self && hub.Self.UpdatesHere, "a newer Launchpad is among the updates, the last of them");
+            hub.FoundSelf(new Available(Updater.Current, "", setup));
+            Check(!hub.Updates.Contains(hub.Self), "the version already running isn't an update");
+        }
+        finally { Updater.Folder = folder; Updater.Fetch = fetch; }
+    }
+
     /// <summary>The download count Launchpad sends fits hit.php's checks (copied from it), or hit.php drops it silently.</summary>
     private static void Counting()
     {
@@ -565,8 +616,18 @@ public static class SelfTest
         var reel = Catalog.Find("reel")!;
         Save(Notice.Preview(new NoticeContent([Theme.Icon("reel")], "Your Reel trial ends in 3 days", "Buy Reel now and keep everything as you've set it up.",
             reel.TrialOffer!.Value.Price, reel.TrialOffer.Value.Offer, "Buy now — 20% off", () => { }, null, "x", () => true)), Path.Combine(folder, "notice-trial.png"));
-        Save(Notice.Preview(new NoticeContent([Theme.Icon("filelabs"), Theme.Icon("spacescan"), Theme.Icon("lume")], "3 updates ready", "File Labs, SpaceScan, Lume",
-            null, null, "Update all", () => { }, () => { }, "y", () => true)), Path.Combine(folder, "notice-updates.png"));
+        var ask = Dialog.Build(Theme.Icon("consolelabs"), "Update Console Labs now?", "Every Console Labs window closes, with the programs running in it, and a new one opens.", "Update");
+        ask.Left = ask.Top = -20000; ask.WindowStartupLocation = WindowStartupLocation.Manual; ask.ShowActivated = false;
+        ask.Show();
+        Save(ask.Content as FrameworkElement, Path.Combine(folder, "question.png"));
+        ask.Close();
+        hub.FoundSelf(new Available(new Version(99, 0, 0), "", new Download("https://github.com/x", "x-setup.exe", "", 1)));
+        hub.SelfIsReady(new Version(99, 0, 0));
+        Save(window.Content as FrameworkElement, Path.Combine(folder, "window-own-update.png"));
+        window.SelfLater.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Save(window.Content as FrameworkElement, Path.Combine(folder, "window-own-update-later.png"));
+        hub.Self.Available = null;
+        hub.Scan();
         Save(PurchaseWindow.Preview(Catalog.Find("reminder")!), Path.Combine(folder, "purchase.png"));
         Save(Notice.Preview(new NoticeContent([Theme.Icon("launchpad")], "Launchpad is still running", "It stays in the notification area to keep your apps up to date. Quit is in its icon's menu.",
             null, null, "Got it", () => { }, null, "z", () => true, Later: false)), Path.Combine(folder, "notice-tray.png"));

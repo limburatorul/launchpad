@@ -35,7 +35,7 @@ public partial class App : Application
         base.OnStartup(e);
         SessionEnding += (_, _) => Quitting = true;
 
-        _hub = new Hub { ShowWindow = ShowWindow, AskPurchase = e => PurchaseWindow.Ask(e.App, _window), AskClose = CloseConsole };
+        _hub = new Hub { ShowWindow = ShowWindow, AskPurchase = e => PurchaseWindow.Ask(e.App, _window), AskClose = CloseConsole, Leaving = leaving => _tray?.Show(!leaving) };
         _tray = new Tray(_hub, ShowWindow, Quit);
         _hub.Scan();
         if (!e.Args.Contains("--tray")) ShowWindow();
@@ -61,13 +61,13 @@ public partial class App : Application
     /// <summary>Console Labs asks this itself when it updates on its own; a silent install from here would close it without a word.</summary>
     private bool CloseConsole() =>
         !Installer.IsRunning(Catalog.Find("consolelabs")!)
-        || MessageBox.Show(_window!, "Update Console Labs now?\n\nEvery Console Labs window closes, with the programs running in it, and a new one opens.",
-                           "Launchpad", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK;
+        || Dialog.Ask(_window, Theme.Icon("consolelabs"), "Update Console Labs now?",
+                      "Every Console Labs window closes, with the programs running in it, and a new one opens.", "Update");
 
     private async Task CheckAll()
     {
         await _hub!.Check();
-        await Updater.CheckAndOffer(Quit);
+        await Updater.CheckAndOffer(_hub);
     }
 
     public Task CheckNow() => CheckAll();

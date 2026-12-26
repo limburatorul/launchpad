@@ -60,6 +60,8 @@ public sealed class Entry(Product app)
 public sealed class Hub
 {
     public List<Entry> Entries { get; } = Catalog.All.Select(a => new Entry(a)).ToList();
+    /// <summary>Launchpad itself: a card of its own among the installed apps, not one of the catalogue's.</summary>
+    public Entry Self { get; } = new(Updater.Self) { Installed = new Installed(Environment.ProcessPath ?? "", Updater.Current, false) };
     public event Action? Changed;
     /// <summary>Only this entry's progress moved: the window updates its bar in place instead of building every card again
     /// (a rebuild per downloaded chunk swallowed clicks on the other cards).</summary>
@@ -70,6 +72,8 @@ public sealed class Hub
     public Func<Entry, Bought?>? AskPurchase { get; set; }
     /// <summary>Asked before Console Labs is updated: its open windows close, with whatever runs in them. False = leave it as it is.</summary>
     public Func<bool>? AskClose { get; set; }
+    /// <summary>True: Launchpad's own setup is running and will stop this copy. False: it didn't, Launchpad stays.</summary>
+    public Action<bool>? Leaving { get; set; }
     private bool _installing;
     /// <summary>Apps asked for while a batch runs: they go next, as their own batch, instead of being ignored.</summary>
     private readonly List<Entry> _queued = [];
@@ -81,7 +85,8 @@ public sealed class Hub
     /// and it says so instead of "Checked just now".</summary>
     public bool Offline { get; private set; }
 
-    public IEnumerable<Entry> Updates => Entries.Where(e => e.HasUpdate);
+    /// <summary>Launchpad last: its own update closes it, so it goes after the others.</summary>
+    public IEnumerable<Entry> Updates => Entries.Append(Self).Where(e => e.HasUpdate);
     public IEnumerable<Entry> InstalledApps => Entries.Where(e => e.Installed is not null);
     public IEnumerable<Entry> Missing => Entries.Where(e => e.Installed is null);
 
@@ -96,6 +101,18 @@ public sealed class Hub
         }
         Changed?.Invoke();
     }
+
+    /// <summary>The newest Launchpad, from its own check.</summary>
+    public void FoundSelf(Available latest)
+    {
+        Self.Available = latest;
+        if (Self.Busy is null) Self.Last = null;     // a new check retires the failure left on the card
+        Changed?.Invoke();
+    }
+
+    /// <summary>The newer Launchpad whose setup waits on the disk, checked: offered at the bottom of the sidebar.</summary>
+    public Version? SelfReady { get; private set; }
+    public void SelfIsReady(Version version) { SelfReady = version; Changed?.Invoke(); }
 
     /// <summary>Asks every feed for the newest versions, then shows the notices that are due. While a check runs, asking
     /// again gives that same check: whoever asked waits for its answer instead of going on without one.</summary>
@@ -199,9 +216,10 @@ public sealed class Hub
         }
         _installing = true;
         var jobs = new List<Job>();
+        bool self = entries.Contains(Self);
         foreach (var e in entries)
         {
-            if (e.Route is not { } route) continue;
+            if (e == Self || e.Route is not { } route) continue;
             if (e.App.Id == "consolelabs" && e.Installed is not null && AskClose?.Invoke() == false) continue;
             Bought? purchase = null;
             if (route.Kind == JobKind.Bought && e.App.Id != "shelf")
@@ -212,7 +230,12 @@ public sealed class Hub
             jobs.Add(new Job(e.App, route.File, e.Available!.Version, route.Kind, purchase));
             e.Busy = "Waiting"; e.Progress = null; e.Last = null;
         }
-        if (jobs.Count == 0) { _installing = false; return; }
+        if (jobs.Count == 0)
+        {
+            _installing = false;
+            if (self) await InstallSelf();
+            return;
+        }
         Changed?.Invoke();
         try
         {
@@ -228,6 +251,8 @@ public sealed class Hub
                 e.Busy = null; e.Progress = null;
                 if (outcomes.TryGetValue(e.App.Id, out var o)) e.Last = o;
             }
+            // not after a failure: Launchpad would close over the card that says what went wrong
+            self &= outcomes.Values.All(o => o.Ok);
         }
         finally
         {
@@ -238,9 +263,26 @@ public sealed class Hub
                 var next = _queued.ToList();
                 _queued.Clear();
                 foreach (var e in next) e.Busy = null;
+                if (self && !next.Contains(Self)) next.Add(Self);      // last of all, after the ones that waited
+                self = false;
                 _ = Install(next);
             }
         }
+        if (self) await InstallSelf();
+    }
+
+    private async Task InstallSelf()
+    {
+        if (Self.Available is not { } latest || !Self.HasUpdate) return;
+        _installing = true;
+        Self.Busy = "Preparing"; Self.Progress = null; Self.Last = null;
+        Changed?.Invoke();
+        var progress = new Progress<double>(p => { Self.Busy = $"Downloading {(int)(p * 100)}%"; Self.Progress = p; Progressed?.Invoke(Self); });
+        var why = await Updater.Install(latest, progress, () => Leaving?.Invoke(true));
+        Leaving?.Invoke(false);
+        _installing = false;
+        Self.Busy = null; Self.Progress = null; Self.Last = new Outcome(false, why);
+        Changed?.Invoke();
     }
 
     public void Open(Entry e)
@@ -263,23 +305,6 @@ public sealed class Hub
 
     public void PostNotices()
     {
-        var fresh = Updates.Where(e => !State.Seen($"update:{e.App.Id}:{e.Available!.Version}")).ToList();
-        if (fresh.Count > 0)
-        {
-            var free = fresh.Any(e => e.UpdatesHere);
-            Notice.Post(new NoticeContent(
-                fresh.Select(e => (System.Windows.Media.ImageSource)Theme.Icon(e.App.Id)).ToList(),
-                fresh.Count == 1 ? $"{fresh[0].App.Name} {fresh[0].Available!.Version.ToString(3)} is ready" : $"{fresh.Count} updates ready",
-                fresh.Count == 1 ? Fallback(fresh[0].Note, "A new version is out.") : string.Join(", ", fresh.Select(e => e.App.Name)),
-                null, null,
-                // the button installs every update that can be installed here, new or not, so it counts them all
-                free ? UpdateLabel(Updates.Count(e => e.UpdatesHere), Updates.Count()) : "Open Launchpad",
-                free ? () => _ = UpdateAll() : () => ShowWindow?.Invoke(),
-                () => ShowWindow?.Invoke(),
-                "updates:" + string.Join(",", fresh.Select(e => $"{e.App.Id}{e.Available!.Version}")),
-                () => fresh.Aggregate(false, (any, e) => State.MarkOnce($"update:{e.App.Id}:{e.Available!.Version}") | any)));
-        }
-
         foreach (var e in Entries)
         {
             if (TrialKey(e) is not { } key || State.Seen(key) || e.Trial is not { } t || e.App.TrialOffer is not { } offer) continue;
@@ -293,6 +318,4 @@ public sealed class Hub
                 null, key, () => State.MarkOnce(key)));
         }
     }
-
-    private static string Fallback(string text, string fallback) => string.IsNullOrWhiteSpace(text) ? fallback : text;
 }

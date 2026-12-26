@@ -69,8 +69,9 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 ; As the signed-in user, not with the installer's admin rights: Launchpad runs as the user and asks for admin per batch.
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
-; A silent install is an update: Launchpad comes back in the tray, where it was.
-Filename: "{app}\{#AppExe}"; Parameters: "--tray"; Flags: nowait runasoriginaluser; Check: WizardSilent
+; A silent install is an update someone just asked for: Launchpad comes back with its window. Through explorer.exe, because
+; runasoriginaluser alone only works when Setup asked for UAC itself, and Launchpad up to 1.2.20 started it elevated.
+Filename: "{win}\explorer.exe"; Parameters: """{app}\{#AppExe}"""; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallDelete]
 ; Its card in the shared folder, so the sister apps stop listing it, and any installer left in staging. Its state and log stay.
@@ -96,4 +97,32 @@ function InitializeUninstall(): Boolean;
 begin
   StopLaunchpad();
   Result := True;
+end;
+
+{ A silent Setup (the app's own update) that ends without installing, a file it could not replace say, has already closed
+  the app: start the copy that is there again, and it offers the update as before. }
+var
+  UpdateBegun, UpdateIsIn: Boolean;
+
+<event('InitializeWizard')>
+procedure NoteBegun();
+begin
+  UpdateBegun := WizardSilent;
+end;
+
+<event('CurStepChanged')>
+procedure NoteInstalled(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then UpdateIsIn := True;
+end;
+
+<event('DeinitializeSetup')>
+procedure StartAgain();
+var
+  ResultCode: Integer;
+begin
+  if UpdateBegun and not UpdateIsIn and FileExists(ExpandConstant('{app}\{#AppExe}')) then
+  begin
+    ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '"' + ExpandConstant('{app}\{#AppExe}') + '"', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+  end;
 end;

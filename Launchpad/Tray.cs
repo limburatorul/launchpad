@@ -18,7 +18,7 @@ public sealed class Tray : IDisposable
             _plain = new Icon(stream, SystemInformation.SmallIconSize);
         _badged = Badge(_plain);
 
-        var menu = new ContextMenuStrip();
+        var menu = TrayMenu.Create();
         menu.Items.Add("Open Launchpad", null, (_, _) => show());
         menu.Items.Add("Check for updates", null, async (_, _) => await ((App)System.Windows.Application.Current).CheckNow());
         _updateAll = new ToolStripMenuItem("Update all", null, async (_, _) => await _hub.UpdateAll());
@@ -58,6 +58,9 @@ public sealed class Tray : IDisposable
         }
         return Icon.FromHandle(bitmap.GetHicon());
     }
+
+    /// <summary>Hidden before the update stops this copy: a stopped program's icon stays behind until the pointer passes over it.</summary>
+    public void Show(bool on) => _icon.Visible = on;
 
     public void Dispose()
     {
