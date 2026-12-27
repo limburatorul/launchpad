@@ -89,6 +89,7 @@ public static class SelfTest
             ["maillabs"] = ["latest.json", "MailLabs-v0.16.3-setup.exe"],
             ["disklabs"] = ["DiskLabs-1.0.0-setup.exe", "DiskLabs.exe"],
             ["consolelabs"] = ["ConsoleLabs-1.0.1-setup.exe"],
+            ["archivelabs"] = ["ArchiveLabs-v1.1.2-setup.exe"],
             ["netlabs-home"] = ["netlabs-home-1.9.4-linux-x64.tar.gz", "netlabs-home-1.9.4-osx-arm64.tar.gz", "netlabs-home-1.9.4-windows-x64-setup.exe", "netlabs-home_1.9.4_amd64.deb"],
         };
         var want = new Dictionary<string, string>
@@ -96,7 +97,7 @@ public static class SelfTest
             ["filelabs"] = "FileLabs-1.0.53-setup.exe", ["sysoptimizer"] = "Sysoptimizer-1.21.2-setup.exe", ["lume"] = "Lume-0.5.2-x64.exe",
             ["steamradar"] = "SteamRadar-0.9.1-setup.exe", ["glaze"] = "Glaze-Setup-2.2.1.exe", ["uproot"] = "Uproot-1.0.5-setup.exe",
             ["hotkeyscan"] = "HotkeyScan.exe", ["displaylabs"] = "DisplayLabs-v1.0.0-setup.exe", ["autoclicker"] = "Auto.Clicker.exe", ["cursorselector"] = "CursorSelector.exe", ["shelf"] = "Shelf-Trial-Setup.exe", ["nexus"] = "Nexus-Setup-0.6.0.exe",
-            ["maillabs"] = "MailLabs-v0.16.3-setup.exe", ["disklabs"] = "DiskLabs-1.0.0-setup.exe", ["netlabs-home"] = "netlabs-home-1.9.4-windows-x64-setup.exe", ["consolelabs"] = "ConsoleLabs-1.0.1-setup.exe",
+            ["maillabs"] = "MailLabs-v0.16.3-setup.exe", ["disklabs"] = "DiskLabs-1.0.0-setup.exe", ["netlabs-home"] = "netlabs-home-1.9.4-windows-x64-setup.exe", ["consolelabs"] = "ConsoleLabs-1.0.1-setup.exe", ["archivelabs"] = "ArchiveLabs-v1.1.2-setup.exe",
         };
         foreach (var (id, names) in releases)
         {
@@ -115,12 +116,12 @@ public static class SelfTest
         probe.Close();
         Check(!hidden && shown && minimized && !again, $"a hidden window doesn't count as open, a minimized one does ({hidden}, {shown}, {minimized}, {again})");
         Check(Catalog.Find("netlabs-home") is { Paid: false, Web: "http://localhost:3000/" } && Catalog.All.Count(a => a.Web is not null) == 1, "Net Labs Home opens its page, every other app its window");
-        Check(Catalog.All.Count == 31 && Catalog.Find("cronlabs") is { Paid: true, TrialFile: "CronLabs-Trial-setup.exe" } && Catalog.Find("hikcheck") is { Paid: true, TrialFile: "HikCheck-Trial.exe" }
+        Check(Catalog.All.Count == 32 && Catalog.Find("cronlabs") is { Paid: true, TrialFile: "CronLabs-Trial-setup.exe" } && Catalog.Find("hikcheck") is { Paid: true, TrialFile: "HikCheck-Trial.exe" }
             && Catalog.Find("netlabs") is { Paid: true, TrialFile: "NetLabs-Trial.exe" } && Catalog.Find("eventlabs") is { Paid: true, TrialFile: null }
             && Catalog.Find("docklabs") is { Paid: true, TrialFile: "DockLabs-Trial.exe", TrialOffer.Offer: "$6.39" }
             && Catalog.Find("gamesqueeze") is { Paid: true, TrialFile: "GameSqueeze-Trial.exe", TrialOffer.Offer: "$5.59" }
             && Catalog.Find("wplabs") is { Paid: true, TrialFile: "WpLabs-Trial.exe", TrialOffer.Offer: "$7.99" } && Catalog.Find("sociallabs") is { Paid: true, TrialFile: "SocialLabs-Trial.exe", TrialOffer.Offer: "$7.99" }
-            && Catalog.Find("consolelabs") is { Paid: false }, "31 apps, Net Labs, Cron Labs, HikCheck, Event Labs, Dock Labs, GameSqueeze, WP Labs and Social Labs among the paid ones");
+            && Catalog.Find("consolelabs") is { Paid: false } && Catalog.Find("archivelabs") is { Paid: false }, "32 apps, Net Labs, Cron Labs, HikCheck, Event Labs, Dock Labs, GameSqueeze, WP Labs and Social Labs among the paid ones");
         Check(Catalog.All.Where(a => a.Paid).All(a => (a.TrialOffer is not null || a.Id is "hikcheck" or "cronlabs") && (a.Id is "shelf" or "eventlabs" || a.TrialFile is not null)), "every paid app has its trial file and offer, except HikCheck and Cron Labs (no offer) and Event Labs (no trial file)");
         var missing = Catalog.All.Where(a => { try { return Application.GetResourceStream(new Uri($"pack://application:,,,/Icons/{a.Id}.png")) is null; } catch (IOException) { return true; } }).Select(a => a.Id).ToList();
         Check(missing.Count == 0, $"every app has its icon (missing: {string.Join(", ", missing)})");

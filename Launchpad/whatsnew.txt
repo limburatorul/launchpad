@@ -6,6 +6,7 @@
 # show their month's picture, WhatsNew\m<MM>.jpg, which must exist for every month listed.
 
 ## 1.2 | 2026-10-26 | Counted, nothing more
+- **1.2.23:** **Archive Labs** is on the list: it opens, extracts and makes archives (7z, ZIP, RAR, TAR and more), from its window or from the right-click menu in Explorer. Free, and Launchpad keeps it up to date.
 - **1.2.22:** An update leaves every app the way it was: one that only sat next to the clock goes back there without opening its window, and a closed one stays closed. Launchpad does the same with itself, and shows What's new the next time you open it.
 - **1.2.21:** Launchpad has a card of its own now, the first under **Installed**. Its new version downloads by itself, and waits at the bottom of the sidebar and on that card until you install it. Updates no longer pop up over what you're doing: the menu of the icon by the clock has them too. **Update all** includes Launchpad too, after the other apps.
 - **1.2.21:** The question before Console Labs is updated and the menu of the icon by the clock are drawn in Launchpad's own style, no longer in Windows'.
