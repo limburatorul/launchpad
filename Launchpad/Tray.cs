@@ -37,8 +37,9 @@ public sealed class Tray : IDisposable
     {
         int updates = _hub.Updates.Count();
         int here = _hub.Updates.Count(e => e.UpdatesHere);
+        var state = _hub.AllReady ? "ready" : "available";
         _icon.Icon = updates > 0 ? _badged : _plain;
-        _icon.Text = updates switch { 0 => "Protagonist Labs Launchpad", 1 => "Launchpad: 1 update ready", _ => $"Launchpad: {updates} updates ready" };
+        _icon.Text = updates switch { 0 => "Protagonist Labs Launchpad", 1 => $"Launchpad: 1 update {state}", _ => $"Launchpad: {updates} updates {state}" };
         _updateAll.Visible = here > 0;
         _updateAll.Text = Hub.UpdateLabel(here, updates);
     }

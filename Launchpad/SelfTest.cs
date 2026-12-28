@@ -587,6 +587,32 @@ public static class SelfTest
             Check(hub.Updates.Last() == hub.Self && hub.Self.UpdatesHere, "a newer Launchpad is among the updates, the last of them");
             hub.FoundSelf(new Available(Updater.Current, "", setup));
             Check(!hub.Updates.Contains(hub.Self), "the version already running isn't an update");
+
+            // the other apps' updates: downloaded by themselves, one waiting file each, nothing installed
+            sent = good; downloads = 0;
+            foreach (var e in hub.Entries) { e.Installed = null; e.Available = null; }
+            var app = hub.Entries.First(e => e.App.Id == "filelabs");
+            app.Installed = new Installed(@"C:\x\a.exe", new Version(1, 0, 0), false);
+            app.Available = new Available(new Version(9, 0, 0), "", setup);
+            void Sweep() => Task.Run(hub.DownloadUpdates).GetAwaiter().GetResult();
+            Check(app.UpdatesHere && !app.Ready && !hub.AllReady, "an update just found is available, not ready");
+            Sweep();
+            var waits = Path.Combine(Installer.Waiting("filelabs"), setup.FileName);
+            Check(downloads == 1 && File.Exists(waits) && app is { Ready: true, Busy: null, Last: null, Getting: false } && hub.AllReady, "an app's update downloads by itself and waits; nothing is installed");
+            Sweep();
+            var got = Task.Run(() => Installer.Get(new Job(app.App, setup, new Version(9, 0, 0), JobKind.Free), null, CancellationToken.None)).GetAwaiter().GetResult();
+            Check(downloads == 1 && got == waits, "the next check and the install use the file that waits, not another download");
+            Get();
+            Check(File.Exists(waits), "Launchpad's own update leaves the other apps' files alone");
+            app.Available = app.Available with { File = setup with { Sha256 = new string('0', 64) } };
+            Check(!app.Ready, "a newer release under the same file name isn't ready until it's downloaded");
+            Sweep();
+            Check(!app.Ready && !File.Exists(waits) && app.Last is null, "a download with another checksum is dropped without a word on the card");
+            app.Available = app.Available with { File = setup };
+            Sweep();
+            app.Installed = app.Installed with { Version = new Version(9, 0, 0) };      // it updated itself meanwhile
+            Sweep();
+            Check(!File.Exists(waits) && !app.Ready, "an app that updated itself leaves no file behind");
         }
         finally { Updater.Folder = folder; Updater.Fetch = fetch; }
     }

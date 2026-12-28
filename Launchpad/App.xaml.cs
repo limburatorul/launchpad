@@ -67,6 +67,7 @@ public partial class App : Application
     {
         await _hub!.Check();
         await Updater.CheckAndOffer(_hub);
+        if (Updater.Installed) _ = _hub.DownloadUpdates();      // not awaited: "Check now" is done when the check is
     }
 
     public Task CheckNow() => CheckAll();

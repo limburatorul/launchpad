@@ -34,7 +34,27 @@ public static class Installer
     /// both, and "Not installed" on the card of an app that is installed read as if it had been removed.</summary>
     private const string Unfinished = "Couldn't finish. Try again.";
 
-    /// <summary>Downloads every job's file, then installs them; reports each app's progress and outcome as it goes.</summary>
+    /// <summary>Where an app's downloaded update waits until the user installs it: temp, beside Launchpad's own setup.</summary>
+    internal static string Waiting(string id) => Path.Combine(Updater.Folder, "apps", id);
+
+    /// <summary>The job's file, on the disk and checked: the one that already waits there, downloaded now otherwise.</summary>
+    internal static async Task<string> Get(Job job, IProgress<double>? progress, CancellationToken token)
+    {
+        using var file = await Updater.Ready(job.File, Waiting(job.App.Id), (download, folder, report, stop) =>
+            job.Kind == JobKind.Bought && job.Purchase is { Txn: not null } purchase
+                ? Feeds.FetchBought(download, purchase, folder, report, stop)
+                : Updater.Fetch(download, folder, report, stop), progress, token);
+        return file.Name;
+    }
+
+    /// <summary>Throws away what waits for an app that has nothing to update any more (it updated itself, or was removed).</summary>
+    internal static void Discard(string id)
+    {
+        try { if (Directory.Exists(Waiting(id))) Directory.Delete(Waiting(id), recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }     // in use: next time
+    }
+
+    /// <summary>Downloads every job's file that isn't here yet, then installs them; reports each app's progress and outcome as it goes.</summary>
     public static async Task<Dictionary<string, Outcome>> Run(IReadOnlyList<Job> jobs, Action<string, string, double?> progress, CancellationToken token)
     {
         var outcomes = new Dictionary<string, Outcome>();
@@ -43,13 +63,11 @@ public static class Installer
         {
             try
             {
-                progress(job.App.Id, "Downloading", 0);
+                progress(job.App.Id, "Preparing", null);
                 // installed or updated, said before the download so a first install isn't counted as an update
                 var how = job.Kind switch { JobKind.Trial => "trial", JobKind.Bought => "bought", _ => Detect.Find(job.App) is null ? "install" : "update" };
                 var report = new Progress<double>(p => progress(job.App.Id, $"Downloading {p * 100:0}%", p));
-                var path = job.Kind == JobKind.Bought && job.Purchase is { Txn: not null } purchase
-                    ? await Feeds.FetchBought(job.File, purchase, DownloadFolder, report, token)
-                    : await Feeds.Fetch(job.File, DownloadFolder, report, token);
+                var path = await Get(job, report, token);
                 Downloads.Count(job.App.Id, how, job.File.Url);
                 ready.Add((job, path));
             }
@@ -97,7 +115,9 @@ public static class Installer
             foreach (var (app, open) in running.Where(r => !IsRunning(r.App)))
                 if (Detect.Find(app) is { } found) Open(found.Exe, open ? "" : app.TrayArgument);
         }
-        foreach (var (job, path) in ready) TryDelete(path);
+        // what wasn't installed (the UAC prompt declined) keeps waiting, checked again before it's used
+        foreach (var job in jobs)
+            if (outcomes.TryGetValue(job.App.Id, out var end) && end.Ok) Discard(job.App.Id);
         // a portable exe may carry no version of its own (Auto Clicker's PyInstaller build): remember the one installed
         foreach (var job in jobs)
             if (job.App.Kind is Kind.Portable or Kind.Zip && outcomes.TryGetValue(job.App.Id, out var o) && o.Ok)

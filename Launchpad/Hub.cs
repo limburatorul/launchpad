@@ -13,6 +13,10 @@ public sealed class Entry(Product app)
     public string? Busy { get; set; }
     public double? Progress { get; set; }
     public Outcome? Last { get; set; }
+    /// <summary>Its update is being downloaded by itself; nobody has asked to install it yet.</summary>
+    public bool Getting { get; set; }
+    /// <summary>The checksum of the update that waits on the disk, or null.</summary>
+    public string? Downloaded { get; set; }
 
     /// <summary>A newer version is out for this copy. An ended trial never updates (Route), so it has none to show: its card offers Buy.</summary>
     public bool HasUpdate => !TrialEnded && Installed?.Version is { } v && Available?.Version is { } a && a > v;
@@ -54,6 +58,8 @@ public sealed class Entry(Product app)
     }
 
     public bool UpdatesHere => HasUpdate && Route is not null;
+    /// <summary>The update is on the disk, checked: installing it downloads nothing.</summary>
+    public bool Ready => Downloaded is { } sha && HasUpdate && Route?.File.Sha256 == sha;
 }
 
 /// <summary>Everything the window and the tray show, and what they can ask for. Lives on the UI thread.</summary>
@@ -113,6 +119,51 @@ public sealed class Hub
     /// <summary>The newer Launchpad whose setup waits on the disk, checked: offered at the bottom of the sidebar.</summary>
     public Version? SelfReady { get; private set; }
     public void SelfIsReady(Version version) { SelfReady = version; Changed?.Invoke(); }
+
+    /// <summary>Everything Launchpad would install now is downloaded: "ready" in the window and the tray, "available" until then.</summary>
+    public bool AllReady => Updates.Where(e => e.UpdatesHere).ToList() is { Count: > 0 } here
+        && here.All(e => e == Self ? SelfReady == e.Available!.Version : e.Ready);
+
+    private bool _downloading;
+
+    /// <summary>After a check: downloads the updates found, one after another, and leaves them waiting. Nothing is installed
+    /// and nothing is asked: a bought copy whose purchase isn't shared yet is downloaded when the user updates it.</summary>
+    public async Task DownloadUpdates()
+    {
+        if (_downloading) return;
+        _downloading = true;
+        try
+        {
+            foreach (var e in Entries)
+            {
+                if (e.Busy is not null) continue;
+                if (!e.UpdatesHere || e.Route is not { } route) { e.Downloaded = null; Installer.Discard(e.App.Id); continue; }
+                var purchase = route.Kind == JobKind.Bought && e.App.Id != "shelf" ? Purchase.Read(e.App.Id) : null;
+                if (route.Kind == JobKind.Bought && e.App.Id != "shelf" && purchase is null) continue;
+                bool done = false;      // a last report can come after the download has ended
+                var progress = new Progress<double>(p =>
+                {
+                    if (done) return;
+                    if (e.Busy is not null)     // Update was pressed meanwhile: the install waits for this same download
+                    {
+                        var status = $"Downloading {p * 100:0}%";
+                        if (e.Busy == status) return;
+                        e.Busy = status; e.Progress = p;
+                        Progressed?.Invoke(e);
+                    }
+                    else if (!e.Getting) { e.Getting = true; Changed?.Invoke(); }
+                });
+                try
+                {
+                    await Installer.Get(new Job(e.App, route.File, e.Available!.Version, route.Kind, purchase), progress, CancellationToken.None);
+                    e.Downloaded = route.File.Sha256;
+                }
+                catch (Exception ex) when (Updater.Failed(ex)) { AppLog.Write($"{e.App.Name}: update not downloaded, tried again at the next check: {ex.Message}"); }
+                finally { done = true; e.Getting = false; Changed?.Invoke(); }
+            }
+        }
+        finally { _downloading = false; }
+    }
 
     /// <summary>Asks every feed for the newest versions, then shows the notices that are due. While a check runs, asking
     /// again gives that same check: whoever asked waits for its answer instead of going on without one.</summary>

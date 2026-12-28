@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -16,7 +17,8 @@ public static class Updater
     public const string Repo = "limburatorul/launchpad";
     internal static readonly Product Self = new("launchpad", "Launchpad", "Installs and updates all these apps", false, "Launchpad.exe", Kind.Inno, Repo,
         n => n.EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase), null);
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    /// <summary>One download at a time into each folder: whoever asks for a file already on its way waits for it.</summary>
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Gates = new();
 
     /// <summary>Where the setup waits: temp, not the data folder, which Backup Labs backs up. The self-test uses its own.</summary>
     internal static string Folder = Path.Combine(Path.GetTempPath(), "ProtagonistLabs", "Launchpad");
@@ -41,20 +43,24 @@ public static class Updater
 
     /// <summary>The setup, on the disk and just checked: the one downloaded earlier when it's still right, downloaded again
     /// otherwise. It comes back open for reading, so nothing can write to it between the check and the moment it runs.</summary>
-    internal static async Task<FileStream> Ready(Download file, IProgress<double>? progress, CancellationToken token)
+    internal static Task<FileStream> Ready(Download file, IProgress<double>? progress, CancellationToken token) => Ready(file, Folder, Fetch, progress, token);
+
+    /// <summary>The same for the other apps' files, each app in a folder of its own.</summary>
+    internal static async Task<FileStream> Ready(Download file, string folder, Func<Download, string, IProgress<double>?, CancellationToken, Task<string>> fetch, IProgress<double>? progress, CancellationToken token)
     {
-        await Gate.WaitAsync(token);
+        var gate = Gates.GetOrAdd(folder, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(token);
         try
         {
-            var path = Path.Combine(Folder, Path.GetFileName(file.FileName));
-            if (Directory.Exists(Folder))
-                foreach (var old in Directory.GetFiles(Folder).Where(f => !f.Equals(path, StringComparison.OrdinalIgnoreCase)))
+            var path = Path.Combine(folder, Path.GetFileName(file.FileName));
+            if (Directory.Exists(folder))
+                foreach (var old in Directory.GetFiles(folder).Where(f => !f.Equals(path, StringComparison.OrdinalIgnoreCase)))
                     try { File.Delete(old); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }     // in use: next time
             if (await Open(path, file) is { } waiting) return waiting;
-            await Fetch(file, Folder, progress, token);
+            await fetch(file, folder, progress, token);
             return await Open(path, file) ?? throw new IOException("The download changed on the disk");
         }
-        finally { Gate.Release(); }
+        finally { gate.Release(); }
     }
 
     private static async Task<FileStream?> Open(string path, Download file)
@@ -67,7 +73,7 @@ public static class Updater
         return null;
     }
 
-    private static bool Failed(Exception ex) => ex is IOException or System.Net.Http.HttpRequestException or TaskCanceledException or Win32Exception or UnauthorizedAccessException;
+    internal static bool Failed(Exception ex) => ex is IOException or System.Net.Http.HttpRequestException or TaskCanceledException or Win32Exception or UnauthorizedAccessException;
 
     /// <summary>Runs the setup and waits for it. When all goes well it stops this copy and starts the new one, so this
     /// comes back only when nothing was installed, with what to say on the card. <paramref name="started"/>: the setup is running.</summary>

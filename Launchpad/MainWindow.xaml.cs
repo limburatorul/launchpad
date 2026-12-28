@@ -118,7 +118,7 @@ public partial class MainWindow : Window
             if (updates.Count > 0) AddSection("Updates", updates);
             else Sections.Children.Add(_hub.Offline
                 ? Empty("Couldn't check for updates", "Launchpad couldn't reach the update servers. It keeps trying, and Check now tries at once.")
-                : Empty("Everything is up to date", "Launchpad looks for new versions every 6 hours, and tells you when one is out."));
+                : Empty("Everything is up to date", "Launchpad looks for new versions every 6 hours and downloads them. You choose when to install."));
         }
         if (ShowAll.IsChecked == true || ShowInstalled.IsChecked == true)
         {
@@ -161,7 +161,7 @@ public partial class MainWindow : Window
     {
         Hero.Visibility = updates.Count > 0 && ShowMissing.IsChecked != true && ShowInstalled.IsChecked != true ? Visibility.Visible : Visibility.Collapsed;
         if (updates.Count == 0) return;
-        HeroTitle.Text = updates.Count == 1 ? "1 update ready" : $"{updates.Count} updates ready";
+        HeroTitle.Text = $"{updates.Count} {(updates.Count == 1 ? "update" : "updates")} {(_hub.AllReady ? "ready" : "available")}";
         // Shelf with a key whose Update Pass doesn't cover the release isn't named among the ones that update themselves:
         // it offers a renewal, as its card says
         HeroNotes.Text = string.Join(" · ", updates.Take(3).Select(e =>
@@ -315,7 +315,7 @@ public partial class MainWindow : Window
     private static string Spoken(Entry e, string status)
     {
         var said = status.Replace("✓ ", "Installed, version ").Replace(" → ", " to ").Replace(" · ", ", ");
-        if (e.HasUpdate && e.Last is not { Ok: false }) said = "Update from version " + said;
+        if (e.HasUpdate && !e.Getting && e.Last is not { Ok: false }) said = "Update from version " + said;
         if (e.Installed?.Trial == true && !e.TrialEnded) said += ", " + TrialClock.Label(e.Trial?.Left).Replace(" · ", ", ");
         return $"{e.App.Blurb}. {said}";
     }
@@ -334,6 +334,7 @@ public partial class MainWindow : Window
         if (e.Installed is { } i)
         {
             if (e.TrialEnded) return ("Trial ended", Theme.Warn);
+            if (e.Getting) return ($"Downloading {e.Available!.Version.ToString(3)}", Theme.AccentText);
             if (e.HasUpdate) return ($"{i.Version!.ToString(3)} → {e.Available!.Version.ToString(3)}", Theme.AccentText);
             return i.Version is { } v ? ($"✓ {v.ToString(3)}", Theme.Ok) : ("Installed", Theme.Ok);
         }
