@@ -6,6 +6,7 @@
 # show their month's picture, WhatsNew\m<MM>.jpg, which must exist for every month listed.
 
 ## 1.2 | 2026-10-26 | Counted, nothing more
+- **1.2.27:** **Planner** installed with its own Setup now updates itself when you open it from here. Launchpad used to put a second copy in Program Files and keep opening the old one.
 - **1.2.26:** Launchpad no longer asks for the purchase link when it updates a **trial**. Cron Labs, Dock Labs and GameSqueeze update from here without it, bought or not. When Launchpad can't tell whether a copy was bought, the button says **Open to update** and the app updates itself.
 - **1.2.25:** Updates for all your apps download by themselves as soon as Launchpad finds them. They wait there, and nothing is installed until you press **Update** or **Update all**, so installing starts at once.
 - **1.2.24:** **Desk Labs** is on the list: a 3D desktop after BumpTop, where icons are thrown, stacked in piles and pinned to the walls. Free, and Launchpad keeps it up to date. Its room opens by itself after an install or an update.

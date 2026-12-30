@@ -400,6 +400,10 @@ public static class SelfTest
             Check(E("reel", false, null, both).Route?.Kind == JobKind.Bought, "a bought copy updates with the bought installer");
             Check(E("reel", true, (1, 5), both).Route?.Kind == JobKind.Trial, "a running trial updates with the trial");
             Check(E("reel", true, (1, 0), both) is { Route: null, TrialEnded: true, UpdatesHere: false, HasUpdate: false }, "an ended trial doesn't update, and isn't counted as an update");
+            Check(E("planner", true, (1, 5), both) is { Route: null, HasUpdate: true }, "Planner from its own Setup updates itself: no second copy in Program Files");
+            var own = E("planner", true, (1, 5), both);
+            own.Installed = own.Installed! with { Exe = Path.Combine(own.App.Folder, "Planner.exe") };
+            Check(own.Route?.Kind == JobKind.Trial, "Planner installed from here updates from here");
             Check(E("reel", true, (1, 5), both).HasUpdate && E("reel", false, null, both).HasUpdate, "a running trial and a bought copy still are");
             Check(E("reel", false, null, both with { Bought = null }).Route is null, "no published bought checksum yet: the app updates itself");
             Check(E("filelabs", false, null, both).Route?.Kind == JobKind.Free, "a free app installs its release");

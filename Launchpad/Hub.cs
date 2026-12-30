@@ -46,6 +46,8 @@ public sealed class Entry(Product app)
         {
             if (Available is not { } a) return null;
             if (!App.Paid) return a.File is { } f ? (JobKind.Free, f) : null;
+            // Planner's own Setup puts it in the user's folder; a zip unpacked from here would be a second copy next to it
+            if (App.Kind == Kind.Zip && Installed is { } copy && !Paths.Within(copy.Exe, App.Folder)) return null;
             // not known to be a trial, and no purchase shared: nobody is asked for one unless the card says "full". WP Labs,
             // Social Labs, Dock Labs and Event Labs leave no card, Cron Labs' trial says "free", and a copy never started has none
             if (Installed is { Trial: false } && App.Id != "shelf" && Purchase.Read(App.Id) is null)
