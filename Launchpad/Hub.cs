@@ -46,9 +46,15 @@ public sealed class Entry(Product app)
         {
             if (Available is not { } a) return null;
             if (!App.Paid) return a.File is { } f ? (JobKind.Free, f) : null;
-            // WP Labs, Social Labs and Dock Labs leave no card that says which copy this is: with a trial on the clock and no
-            // purchase shared, a trial and a bought copy look the same, so the app's own updater takes it from here
-            if (Installed is { Trial: false } && Ecosystem.Card(App.Id) is null && Purchase.Read(App.Id) is null && TrialClock.Read(App.Id) is not null) return null;
+            // not known to be a trial, and no purchase shared: nobody is asked for one unless the card says "full". WP Labs,
+            // Social Labs, Dock Labs and Event Labs leave no card, Cron Labs' trial says "free", and a copy never started has none
+            if (Installed is { Trial: false } && App.Id != "shelf" && Purchase.Read(App.Id) is null)
+            {
+                bool full = Ecosystem.Card(App.Id)?.Edition == "full", ended = !full && TrialClock.Read(App.Id) is { Left: 0 };
+                // one public installer for every copy (Cron Labs, Dock Labs, GameSqueeze): it needs no purchase
+                if (!ended && a.File is { } same && same.Sha256 == a.Bought?.Sha256) return (JobKind.Trial, same);
+                if (!full) return null;      // the app's own updater takes it from here
+            }
             if (Installed is null || Installed.Trial) return TrialEnded || a.File is null ? null : (JobKind.Trial, a.File);
             if (App.Id == "shelf")
                 return a.File is { } setup && a.Published is { } published && Purchase.ShelfUntil(Purchase.Read("shelf")?.Licence) is { } until

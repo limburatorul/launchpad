@@ -393,7 +393,10 @@ public static class SelfTest
 
             Entry E(string id, bool trial, (long, int)? clock, Available a) =>
                 new(Catalog.Find(id)!) { Installed = new Installed(@"C:\x\a.exe", new Version(1, 0, 0), trial), Trial = clock, Available = a };
-            var both = new Available(new Version(2, 0, 0), "", new Download("https://github.com/t", "T.exe", hex, null), new Download("https://protagonistlabs.app/reel/order.php", "Reel.Setup.2.0.0.exe", hex, null));
+            var both = new Available(new Version(2, 0, 0), "", new Download("https://github.com/t", "T.exe", hex, null), new Download("https://protagonistlabs.app/reel/order.php", "Reel.Setup.2.0.0.exe", new('b', 64), null));
+            void Card(string id, string edition) => Ecosystem.WriteJson(Path.Combine(Ecosystem.Folder, "apps", id + ".json"), new System.Text.Json.Nodes.JsonObject { ["exe"] = Environment.ProcessPath, ["edition"] = edition });
+            Check(E("reel", false, null, both) is { Route: null, HasUpdate: true }, "no card yet (never started) and no purchase: nobody is asked for one");
+            Card("reel", "full");
             Check(E("reel", false, null, both).Route?.Kind == JobKind.Bought, "a bought copy updates with the bought installer");
             Check(E("reel", true, (1, 5), both).Route?.Kind == JobKind.Trial, "a running trial updates with the trial");
             Check(E("reel", true, (1, 0), both) is { Route: null, TrialEnded: true, UpdatesHere: false, HasUpdate: false }, "an ended trial doesn't update, and isn't counted as an update");
@@ -403,10 +406,18 @@ public static class SelfTest
 
             // an app that leaves no card, with a trial on the clock (file only; the registry root is the test's own)
             (TrialClock.RegistryRoot, TrialClock.FileRoot, TrialClock.Machine) = (@"Software\ProtagonistLabs\TrialTest", Path.Combine(temp, "trial-nocard"), () => "machine-guid");
-            Check(E("wplabs", false, null, both).Route?.Kind == JobKind.Bought, "no card and no trial on the clock: a bought copy");
+            Check(E("wplabs", false, null, both) is { Route: null, HasUpdate: true }, "no card, nothing on the clock, no purchase: the app updates itself");
+            Card("cronlabs", "free");
+            Check(E("cronlabs", false, null, both).Route is null, "a card that doesn't say full: nobody is asked for a purchase");
+            var one = both with { Bought = both.Bought! with { Sha256 = hex } };
+            Check(E("cronlabs", false, null, one).Route?.Kind == JobKind.Trial && E("docklabs", false, null, one).Route?.Kind == JobKind.Trial, "one public installer for every copy: installed without a purchase");
             Directory.CreateDirectory(TrialClock.FileRoot);
             File.WriteAllText(Path.Combine(TrialClock.FileRoot, "wplabs.dat"), $"1760000000|1760000000|{TrialClock.Sign("wplabs", 1_760_000_000, 1_760_000_000, "machine-guid")}");
             Check(E("wplabs", false, null, both) is { Route: null, HasUpdate: true }, "no card, a trial on the clock, no purchase: the app updates itself, nobody is asked for a purchase");
+            File.WriteAllText(Path.Combine(TrialClock.FileRoot, "docklabs.dat"), $"1760000000|1760000000|{TrialClock.Sign("docklabs", 1_760_000_000, 1_760_000_000, "machine-guid")}");
+            Check(E("docklabs", false, null, one).Route is null, "an ended trial isn't updated from here, one installer or not");
+            Card("docklabs", "full");
+            Check(E("docklabs", false, null, one).Route?.Kind == JobKind.Trial, "bought after its trial ended: updated, and not asked for the purchase");
             Purchase.Write("wplabs", txn, "buyer@example.com");
             Check(E("wplabs", false, null, both).Route?.Kind == JobKind.Bought, "the same once its purchase is shared: the bought installer");
 
